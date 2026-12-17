@@ -40,6 +40,9 @@ struct BoundaryStep {
 // read-only projections before the rule's partial lookup is released.  Search
 // nodes retain only their original raw two-column labels.
 class GeometryAcceptance {
+  template <unsigned> friend class BoundaryRelation;
+  friend class PhaseTail;
+
 public:
   void build(const Geometry& geometry, const RuleTable& rule, EdgeMode left_edge, EdgeMode right_edge) {
     short_window_ = geometry.short_window();
@@ -441,6 +444,9 @@ private:
             reordered[key] = projection.candidate_masks[original_key];
           }
           projection.candidate_masks.swap(reordered);
+          // The relation compiler reads these tables directly. Its key must
+          // use the same coordinate order as the fast one-row lookup.
+          std::copy(locality_order.begin(), locality_order.end(), projection.history_offsets.begin());
           fast_interior_offsets_ = locality_order;
         } else {
           std::copy(projection.history_offsets.begin(), projection.history_offsets.end(), fast_interior_offsets_.begin());

@@ -1,0 +1,5 @@
+#C llsss completion height=17 geometry=c2-f2b
+#C physical time phases 0..1 left-to-right; gap=16
+x = 42, y = 9, rule = B3/S35
+42b$42b$3bo5bo21b3o3b3o2b$2b3o3b3o20b3o3b3o2b$2bobo3bobo22b2ob2o4b$5bo
+bo25bo3bo4b$5bobo34b$42b$42b!

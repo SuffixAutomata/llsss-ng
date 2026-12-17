@@ -8,7 +8,7 @@ target_compile_features(rlife_indexed_executor PRIVATE cxx_std_20)
 target_compile_options(rlife_indexed_executor PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(rlife_indexed_executor PRIVATE OpenMP::OpenMP_CXX)
 
-add_executable(rlife src/main.cpp src/rlife/partition.cpp)
+add_executable(rlife src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp)
 target_include_directories(rlife PRIVATE src)
 target_compile_features(rlife PRIVATE cxx_std_20)
 target_compile_options(rlife PRIVATE -Wall -Wextra -Wpedantic)
@@ -36,6 +36,19 @@ if(BUILD_TESTING)
     target_compile_options(structural_regression PRIVATE ${RLIFE_NATIVE_FLAG})
   endif()
   add_test(NAME structural_regression COMMAND structural_regression)
+  add_executable(boundary_regression tests/boundary_regression.cpp)
+  target_include_directories(boundary_regression PRIVATE src)
+  target_compile_features(boundary_regression PRIVATE cxx_std_20)
+  target_compile_options(boundary_regression PRIVATE -Wall -Wextra -Wpedantic)
+  target_link_libraries(boundary_regression PRIVATE rlife_indexed_executor)
+  if(RLIFE_NATIVE_FLAG)
+    target_compile_options(boundary_regression PRIVATE ${RLIFE_NATIVE_FLAG})
+  endif()
+  add_test(NAME boundary_regression COMMAND boundary_regression)
+  add_test(
+    NAME boundary_search
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/boundary_search.py $<TARGET_FILE:rlife>
+  )
   add_test(
     NAME search_regression_full
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/search_regression.sh $<TARGET_FILE:rlife> full
@@ -46,5 +59,5 @@ if(BUILD_TESTING)
   )
   set_tests_properties(search_regression_full PROPERTIES TIMEOUT 300 LABELS "full;regression")
   set_tests_properties(search_smoke PROPERTIES TIMEOUT 60 LABELS "smoke;regression")
-  set_tests_properties(structural_regression PROPERTIES TIMEOUT 120 LABELS "regression")
+  set_tests_properties(structural_regression boundary_regression boundary_search PROPERTIES TIMEOUT 120 LABELS "regression")
 endif()

@@ -606,6 +606,12 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
     output << "null";
   else
     output << options_.halt_height;
+  if(options_.return_by)
+    output << ",\n  \"return_by_w_position\": " << options_.return_by;
+  if(options_.probe_returns)
+    output << ",\n  \"probe_interval\": " << options_.probe_returns;
+  if(options_.return_by || options_.probe_returns)
+    output << ",\n  \"frontier_height\": " << (slices_.empty() ? height_ : slices_.front().depth());
   output << ",\n  \"checkpoint\": ";
   if(last_checkpoint_height_ == height_) {
     json_string(std::filesystem::absolute(checkpoint_path()).lexically_normal().string());

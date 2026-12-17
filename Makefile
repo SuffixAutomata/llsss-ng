@@ -10,8 +10,8 @@ CPPFLAGS ?=
 LDFLAGS ?=
 
 TARGET := rlife
-SOURCES := src/main.cpp src/rlife/partition.cpp
-OBJECTS := src/main.o src/rlife/partition.o src/rlife/indexed_executor.o
+SOURCES := src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp
+OBJECTS := $(SOURCES:.cpp=.o) src/rlife/indexed_executor.o
 HEADERS := $(wildcard src/rlife/*.hpp)
 
 .PHONY: all clean test
@@ -24,7 +24,7 @@ $(TARGET): $(OBJECTS)
 src/main.o: src/main.cpp $(HEADERS)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc -c $< -o $@
 
-src/rlife/partition.o: src/rlife/partition.cpp $(HEADERS)
+src/rlife/%.o: src/rlife/%.cpp $(HEADERS)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc -c $< -o $@
 
 src/rlife/indexed_executor.o: src/rlife/indexed_executor.cpp src/rlife/indexed_executor.hpp
@@ -37,6 +37,12 @@ build/structural_regression: tests/structural_regression.cpp $(HEADERS) src/rlif
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc $< src/rlife/indexed_executor.o $(LDFLAGS) -fopenmp -o $@
 
-test: $(TARGET) build/structural_regression
+build/boundary_regression: tests/boundary_regression.cpp $(HEADERS) src/rlife/indexed_executor.o
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc $< src/rlife/indexed_executor.o $(LDFLAGS) -fopenmp -o $@
+
+test: $(TARGET) build/structural_regression build/boundary_regression
 	bash tests/search_regression.sh ./$(TARGET)
 	./build/structural_regression
+	./build/boundary_regression
+	python3 tests/boundary_search.py ./$(TARGET)

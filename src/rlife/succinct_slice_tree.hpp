@@ -3,6 +3,7 @@
 #include "indexed_executor.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cstddef>
@@ -13,6 +14,10 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+
+#if defined(__BMI2__)
+#include <immintrin.h>
+#endif
 
 namespace rlife::llsss {
 
@@ -457,6 +462,66 @@ public:
   // Keep its logical IDs and tags, but store only the internal child masks.
   // Reification restores the ordinary, checkpoint-compatible zero tail.
   void expand_leaves() { append_uniform(0x0fU, false); }
+
+  // Blocks cover consecutive ranges of surviving leaves. For each level
+  // they contain one clause byte per parent in BFS order. A child is
+  // present in the union of the two nibbles, even without a BCAF plane.
+  template <unsigned K> struct ExtensionPage {
+    std::array<std::vector<std::uint8_t>, K> clauses;
+    Node leaves = 0;
+  };
+
+  template <unsigned K> void append_levels(const std::vector<ExtensionPage<K>>& pages) {
+    validate_bcaf_clauses();
+    auto parent = leaf_begin();
+    std::array<Node, K + 1> totals{};
+    for(const auto& page : pages) {
+      for(unsigned j = 0; j < K; ++j)
+        totals[j] += page.clauses[j].size();
+      totals[K] += page.leaves;
+    }
+    if(totals[0] != leaf_count())
+      throw std::logic_error("boundary extension lost leaf alignment");
+    auto total = node_count_;
+    for(unsigned j = 1; j <= K; ++j) {
+      if(totals[j] > std::numeric_limits<Node>::max() - total)
+        throw std::overflow_error("boundary extension is too large");
+      total += totals[j];
+      level_begin_.push_back(total);
+    }
+    depth_ += K;
+    resize_nodes(total);
+    if(bcaf_clauses_present())
+      bcaf_child_clauses_.resize(checked_byte_count(leaf_begin() - bcaf_parent_begin_));
+
+    for(unsigned j = 0; j < K; ++j) {
+      for(const auto& page : pages) {
+        const auto& bytes = page.clauses[j];
+        if(bytes.empty())
+          continue;
+        if(bcaf_clauses_present())
+          std::memcpy(bcaf_child_clauses_.data() + (parent - bcaf_parent_begin_), bytes.data(), bytes.size());
+        std::size_t i = 0;
+#if defined(__BMI2__) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        for(; i < bytes.size() && (parent & 15U); ++i)
+          set_child_mask(parent++, (bytes[i] | (bytes[i] >> 4)) & 15U);
+        for(; i + 16 <= bytes.size(); i += 16) {
+          std::uint64_t a, b;
+          std::memcpy(&a, bytes.data() + i, 8);
+          std::memcpy(&b, bytes.data() + i + 8, 8);
+          constexpr auto mask = 0x0f0f0f0f0f0f0f0fULL;
+          words_[parent >> 4U] = _pext_u64(a | (a >> 4), mask) | (_pext_u64(b | (b >> 4), mask) << 32);
+          parent += 16;
+        }
+#endif
+        for(; i < bytes.size(); ++i)
+          set_child_mask(parent++, (bytes[i] | (bytes[i] >> 4)) & 15U);
+      }
+    }
+    if(parent != leaf_begin())
+      throw std::logic_error("boundary extension lost parent alignment");
+    rebuild_rank_directory();
+  }
 
   // Rebuild the trie from tagged current leaves.  A single DFS marks live
   // ancestry.  The following stable nibble compaction is in-place and uses

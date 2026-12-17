@@ -2,6 +2,24 @@
 
 This file is the durable handoff for the long-running solver optimization work.  Timings are wall-clock row times on the 20-logical-CPU i7-12700 host unless stated otherwise.  Preserve exact `cols` output when comparing implementations.
 
+## December 15, 2026 boundary search experiment
+
+The new sweeps are opt-in. The original single-row path remains the default. See [the research report](BOUNDARY_SEARCH.md) for the first-witness solver, separate fresh searches, larger cases and the argument for exhaustiveness.
+
+### Five-case resumed comparison
+
+Native Make, GCC 16.2, 20 workers. The baseline is `b3e98b4`. Use `--boundary-rows 1` for the new sweep. These are the five original inputs in `benchmark-artifacts/checkpoints/`. The [input script](experiments/boundary-relations/checkpoints.py) records their hashes. Saves and partials were disabled, completion checks and phase timings enabled. Five trials per build alternated order, sequentially on an otherwise idle host. Seconds are medians for the single row excluding load. RSS is the largest whole-process peak across the five runs. Every row matched the exact node count and complete `cols` string.
+
+| Case / row | Original s | One row s | Change | Original MiB | One row MiB |
+|---|---:|---:|---:|---:|---:|
+| 1 / 67 | 0.399926 | 0.336921 | -15.8% | 129.2 | 107.7 |
+| 2 / 44 | 13.615603 | 14.477451 | +6.3% | 728.5 | 639.4 |
+| 3 / 44 | 10.374653 | 9.197743 | -11.3% | 4,030.1 | 2,982.2 |
+| 4 / 30 | 3.212134 | 2.828104 | -12.0% | 722.6 | 704.5 |
+| 5 / 41 | 12.721279 | 11.198102 | -12.0% | 5,304.8 | 3,994.0 |
+
+The single-row results include a regression on case 2. With three rows enabled **from a fresh start**, the original five problems through the same targets ran 2.93× to 5.99× as fast. The joint step skips construction of intermediate graphs. Three additional long cases took 168.72 → 59.71 s, 136.53 → 42.98 s and 239.46 → 49.95 s. The last pair includes a substantial reduction in completion reconstruction time. [Scripts and individual observations](experiments/boundary-relations/README.md) describe the comparisons.
+
 ## September 5 remaining structural directions
 
 Baseline: committed `67fa84f` (aligned worker scratch). Detailed prototypes,

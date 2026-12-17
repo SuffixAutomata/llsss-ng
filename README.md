@@ -11,7 +11,7 @@ child mask and nodes are stored in breadth-first order. Native searches retain
 historical BCAF clauses on trie parents and sparse restart paths for parallel
 pair traversal. The compatible relation is implicit: it stores neither endpoint
 IDs nor join objects, and there is no join DAG or separate column-history store.
-Legacy v1/v2 checkpoints can still use explicit packed relation gates.
+The optional boundary sweeps commit to the same compact checkpoint format.
 
 ## Build
 
@@ -106,6 +106,38 @@ including the half-period spatial and temporal shift for glides. If both edges
 are symmetric, the left-expanded configuration is reflected once more at the
 right.
 
+## Boundary search
+
+The ordinary solver remains the default. To advance up to three flattened rows
+at a time, add `--boundary-rows 3`. This works with resumable searches and
+the usual halts. Use `--boundary-rows 1` to try the new sweep on an existing
+single-row benchmark.
+
+```sh
+./rlife llsss --threads 20 --rule B3/S12 --filters bcaf --left-edge odd \
+  --boundary-rows 3 --halts w_pos:67 --partials none --save none 3c7-f2b '@bg(20)'
+```
+
+For **any one ship**, the solver can periodically try to complete the current
+prefix by joining it to an empty ending. This example takes no length bound.
+The 12 is a probe interval in W tiles. The optional strip filter checks whether
+each three-column edge could ever return to blank.
+
+```sh
+./rlife llsss --threads 20 --rule B3/S23 --left-edge odd \
+  --probe-returns 12 --return-strip 3 c4-f2b '@bg(16)'
+```
+
+Use `--return-by N` for the existence question through W position N, including
+both empty windows. It can be combined with `--probe-returns`. These two
+options require a fresh `@bg` search with a stable zero background. They
+enable BCAF, stop on a witness, and disable checkpoints and partials. They may
+return a longer witness when several solutions exist. A `bounded` result
+rules out a return only through N.
+
+See [Boundary search](BOUNDARY_SEARCH.md) for the algorithms, exhaustiveness
+arguments, measured tradeoffs, rolling-window deduplication and examples.
+
 ## Checkpoints
 
 Checkpointing happens only after a row has finished and the tries and relation
@@ -140,6 +172,12 @@ checkpoint made at its configured halt exits immediately unless a later halt
 is supplied. Ctrl-C is noticed at the next completed row; when saving is
 enabled that row is checkpointed before the program exits.
 
+With boundary sweeps, a scheduled save, partial or halt shortens a step if
+necessary. An interrupt or a soft memory cap can take effect after a whole
+block. Boundary options are runtime settings. To continue using a particular
+policy, pass it again on `--load`. The stored frontier already incorporates
+all pruning done before the checkpoint.
+
 ### Soft memory cap and structured status
 
 `--max-memory SIZE` requests a stop when the process's peak resident set size
@@ -164,9 +202,11 @@ The cap is mutable checkpoint configuration, like `--halts`, so a reload uses
 the saved value unless it is explicitly changed. `--status-output FILE` is a
 runtime-only path and atomically receives a JSON result after the checkpoint
 has been committed. Its `reason` is one of `memory_cap`, `exhausted`,
-`completion`, `halt`, `row_limit`, or `interrupted`; it also names the exact
-checkpoint, row, logical W position, configured halt, completion flag, and
-observed peak RSS. A missing status file or a nonzero process exit without an
+`completion`, `halt`, `row_limit`, `interrupted`, or `bounded`. It also names
+the checkpoint, row, logical W position, configured halt, completion flag, and
+observed peak RSS. Terminal searches add `frontier_height` for the prefix
+actually built, and `return_by_w_position` or `probe_interval` when requested.
+A missing status file or a nonzero process exit without an
 `interrupted` result is an operational failure rather than a search outcome.
 
 ## Partitioning checkpoints

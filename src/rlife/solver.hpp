@@ -95,6 +95,15 @@ struct Options {
   bool phase_progress = false;
   int worker_count = 1;
   int halt_height = -1;
+  // Runtime search policies. A checkpoint contains the resulting frontier
+  // and can resume using ordinary one-row steps.
+  unsigned boundary_rows = 1;
+  unsigned boundary_gap = 0;
+  unsigned rolling_cover = 0;
+  unsigned return_strip = 0;
+  unsigned return_by = 0;
+  unsigned probe_returns = 0;
+  std::optional<unsigned> terminal_rows;
   // Zero disables the soft cap.  This is a row-boundary stop request, not an
   // allocator limit: a row is always returned to checkpointable form first.
   std::uint64_t max_rss_bytes = 0;
@@ -351,12 +360,20 @@ Orthogonal and diagonal fixed-width LLSSS using succinct two-column slice trees.
   --phase-timings            print final cumulative timings per phase
   --verbose                  verbose information at every row
   --threads N                indexed relation-walk workers (default: 1)
+  --boundary-rows N          extend 1, 2 or 3 flattened rows by boundary sweeps (default: off)
+  --boundary-gap N           also test future rows N levels away (default: off)
+  --rolling-cover N          compare small rolling windows every N tiles (default: off)
+  --return-strip N           precompute possible returns on 2 or 3 edge columns
+  --return-by N              find any completion by W position N from @bg
+  --probe-returns N          try an early completion every N W tiles from @bg
+                             both imply bcaf, no checkpoints or partials
+  --terminal-rows N          cap free rows in the final join (0..3p, default: auto)
   -h, --help                 show this help
 
 Symmetric edges are checked for compatibility with the selected lattice and
 velocity. RLE/ASCII input rows are flattened logical-U lattice subtiles;
 @bg(W) needs no conversion.
-The implementation has no autochoke and stores no join endpoints or join DAG.
+The ordinary row search stores no join endpoints or join DAG.
 )";
 }
 
@@ -379,6 +396,15 @@ inline Options parse_cli(int argc, char** argv) {
       throw std::runtime_error("missing argument for " + option);
     }
     return std::string(argv[index++]);
+  };
+  auto unsigned_integer = [&](const std::string& option, bool allow_zero = false) {
+    const auto text = argument(option);
+    unsigned value = 0;
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value);
+    if(parsed.ec != std::errc{} || parsed.ptr != end || (!allow_zero && value == 0))
+      throw std::runtime_error(option + (allow_zero ? " must be a nonnegative integer" : " must be a positive integer"));
+    return value;
   };
 
   while(index < argc) {
@@ -533,6 +559,25 @@ inline Options parse_cli(int argc, char** argv) {
     } else if(current == "--verbose") {
       options.verbose = true;
       options.explicitly_set.insert("verbose");
+    } else if(current == "--boundary-rows") {
+      options.boundary_rows = unsigned_integer(current);
+      options.explicitly_set.insert("boundary_rows");
+      if(options.boundary_rows > 3)
+        throw std::runtime_error("--boundary-rows must be 1, 2 or 3");
+    } else if(current == "--boundary-gap") {
+      options.boundary_gap = unsigned_integer(current);
+    } else if(current == "--rolling-cover") {
+      options.rolling_cover = unsigned_integer(current);
+    } else if(current == "--return-strip") {
+      options.return_strip = unsigned_integer(current);
+      if(options.return_strip != 2 && options.return_strip != 3)
+        throw std::runtime_error("--return-strip must be 2 or 3");
+    } else if(current == "--return-by") {
+      options.return_by = unsigned_integer(current);
+    } else if(current == "--probe-returns") {
+      options.probe_returns = unsigned_integer(current);
+    } else if(current == "--terminal-rows") {
+      options.terminal_rows = unsigned_integer(current, true);
     } else if(current == "--threads") {
       options.worker_count = std::stoi(argument(current));
       options.explicitly_set.insert("threads");
@@ -567,6 +612,18 @@ inline Options parse_cli(int argc, char** argv) {
     options.start = positional[1];
     options.explicitly_set.insert("geometry");
     options.explicitly_set.insert("start");
+  }
+  if(options.return_by || options.probe_returns) {
+    if(options.halt_height >= 0 || !options.loadfile.empty() || !options.halt_on_ends || !options.detect_ends ||
+       (options.explicitly_set.contains("bcaf") && !options.bcaf) ||
+       (options.explicitly_set.contains("save") && options.save_mode != SaveMode::None) ||
+       (options.explicitly_set.contains("partials") && options.partial_mode != PartialMode::None))
+      throw std::runtime_error("terminal search requires a fresh BCAF search, halt on completion, no --halts, no saves or partials");
+    options.bcaf = true;
+    options.save_mode = SaveMode::None;
+    options.partial_mode = PartialMode::None;
+  } else if(options.terminal_rows) {
+    throw std::runtime_error("--terminal-rows requires --return-by or --probe-returns");
   }
   return options;
 }
@@ -605,7 +662,7 @@ public:
       if(paths_alias(options_.status_output, options_.partial_output) || paths_alias(options_.status_output, options_.stats_output))
         throw std::runtime_error("status output must differ from partial and slice-stats outputs");
     }
-    if(options_.save_mode != SaveMode::None)
+    if(options_.save_mode != SaveMode::None || options_.return_by || options_.probe_returns)
       install_checkpoint_interrupt_handler();
     const bool loading = !options_.loadfile.empty();
     loaded_from_checkpoint_ = loading;
@@ -632,6 +689,8 @@ public:
     geometry_ = Geometry::parse(options_.geometry);
     rule_ = RuleTable::parse(options_.rule);
     geometry_.validate_edges(options_.left_edge, options_.right_edge);
+    if(options_.return_by || options_.probe_returns)
+      initialize_terminal_search();
     geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
     build_pair_transition_table();
     rule_.release_partial_lookup();
@@ -687,6 +746,9 @@ public:
   }
 
   int run() {
+    if(options_.explicitly_set.contains("boundary_rows") || options_.boundary_rows > 1 ||
+       options_.boundary_gap || options_.rolling_cover || options_.return_strip)
+      initialize_boundary_search();
     std::cout << "rlife: geom=" << geometry_.source << " lattice=" << (geometry_.diagonal() ? "diagonal" : "orthogonal") << " p=" << geometry_.period
               << " k=" << geometry_.displacement << " subtiles=" << geometry_.subtile_count << " rule=" << options_.rule << " width=" << width_
               << " left_edge=" << edge_name(options_.left_edge) << " right_edge=" << edge_name(options_.right_edge)
@@ -740,6 +802,10 @@ public:
       if(checkpoint_interrupt_requested_) {
         return finish_interrupted();
       }
+      if(height_ >= std::min(return_cut_, probe_cut_)) {
+        if(auto result = try_terminal())
+          return *result;
+      }
       const auto started = Clock::now();
       pair_states_ = 0;
       pair_leaves_ = 0;
@@ -756,14 +822,8 @@ public:
         row_reported = true;
       };
 
-      phase("extend slice-tree tails");
-      expand_slice_tails();
-      ++height_;
-      expanded_uniform_tail_ = true;
-
-      phase("support and filter sweeps");
-      const bool supported = prune_supported();
-      options_.partition_constraint.reset();
+      const auto advanced = boundary_search_ ? advance_boundary(completed_rows) : 0U;
+      const bool supported = advanced != 0 || advance_one_row();
       if(!supported) {
         if(geometry_.subtile_count != 1) {
           std::cout << "search exhausted at flattened depth " << height_ << " (w_pos " << geometry_.position_string(height_) << ")\n";
@@ -777,8 +837,7 @@ public:
         exhausted_ = true;
         return finish(0, "exhausted");
       }
-      expanded_uniform_tail_ = false;
-      ++completed_rows;
+      completed_rows += advanced != 0 ? advanced : 1U;
       phase("row accounting");
 
       bool partial_emitted = false;
@@ -848,6 +907,45 @@ public:
   }
 
 private:
+  struct BoundarySearch;
+  std::shared_ptr<BoundarySearch> boundary_search_;
+  std::vector<std::vector<std::uint8_t>> rolling_keep_;
+  std::optional<Board> sparse_completion();
+  void initialize_boundary_search();
+  unsigned advance_boundary(std::size_t completed_rows);
+  struct TerminalSearch;
+  static constexpr auto no_cut = std::numeric_limits<std::size_t>::max();
+  std::size_t return_height_ = no_cut, return_cut_ = no_cut, probe_cut_ = no_cut;
+  void initialize_terminal_search();
+  std::optional<int> try_terminal();
+
+  bool advance_one_row() {
+    phase("extend slice-tree tails");
+    expand_slice_tails();
+    ++height_;
+    expanded_uniform_tail_ = true;
+    phase("support and filter sweeps");
+    const bool supported = prune_supported();
+    options_.partition_constraint.reset();
+    expanded_uniform_tail_ = false;
+    return supported;
+  }
+
+  template <class Tags> void restrict_leaves(std::size_t position, Tags& tags) const {
+    apply_partition_restriction(position, tags);
+    if(rolling_keep_.empty() || rolling_keep_[position].empty())
+      return;
+    const auto& tree = slices_[position];
+    if(!expanded_uniform_tail_ || tree.leaf_count() != 4 * rolling_keep_[position].size())
+      throw std::logic_error("rolling cut has inconsistent leaf count");
+    for(std::size_t i = 0; i < rolling_keep_[position].size(); ++i) {
+      if(!rolling_keep_[position][i]) {
+        const auto first = tree.leaf_begin() + 4 * i;
+        tags.clear_range(first, first + 4);
+      }
+    }
+  }
+
   friend class PartitionCommand;
 
   using Clock = std::chrono::steady_clock;
@@ -1291,6 +1389,40 @@ private:
     return {left_children.first, right_children.first, key, active};
   }
 
+  // Fix B,C to a right-hand lineage and enumerate the compatible A's.
+  // Starting below the root is valid only for a common zero prefix. A
+  // closing walk also forces the entire last window to be zero.
+  template <bool Closing, class Label, class Visit, class Guard>
+  void walk_fixed_right(std::size_t i, std::size_t start, std::vector<std::uint8_t>& history,
+                        Label label, Visit visit, Guard guard) const {
+    const auto& left = slices_[i];
+    const auto& right = slices_[i + 1];
+    const auto zero_begin = height_ - geometry_.short_window();
+    auto dfs = [&](auto& self, Node l, Node r, std::size_t depth, std::uint32_t column) -> void {
+      guard();
+      if(depth == height_) {
+        visit(l, column);
+        return;
+      }
+      const auto step = pair_step(left, right, l, r, depth, [&] { return history_all_accepts(history.data(), depth); });
+      unsigned mask = step.active & (0x11U << label(depth));
+      if constexpr(Closing)
+        if(depth >= zero_begin)
+          mask &= 1U;
+      for(; mask; mask &= mask - 1) {
+        const unsigned pos = std::countr_zero(mask);
+        const auto offsets = pair_transitions_[step.transition_key].child_offsets[pos];
+        history[depth] = geometry_pair_triple_order[pos];
+        // Only used by the shared terminal join when height_ - start <= 32.
+        const auto bit = depth - start < 32 ? (pos >> 2) << (depth - start) : 0U;
+        self(self, step.left_first + (offsets & 3), step.right_first + (offsets >> 2), depth + 1, column | bit);
+      }
+    };
+    dfs(dfs, left.level_begin(start), right.level_begin(start), start, 0);
+  }
+
+
+
   template <bool CountStats, bool VisitRejected, bool TrackSummary, class BatchCallback>
   void candidate_pair_batch_dfs(const SuccinctSliceTree& left, const SuccinctSliceTree& right, Node left_node, Node right_node, std::size_t depth,
     std::vector<std::uint8_t>& history, const PairGate& parent_gate, std::uint64_t& parent_gate_cursor, PairPathSummary summary, BatchCallback& batch_callback) {
@@ -1472,7 +1604,7 @@ private:
   template <bool VisitRejected, bool TrackSummary, bool TrackCompletion, bool CurrentLeaves, bool PackedHistory = false, class BatchCallback>
   void walk_indexed_gate_range(std::size_t position, std::size_t checkpoint, std::size_t worker, std::size_t long_start, std::size_t short_start, BatchCallback& batch_callback) {
     static_assert(!TrackSummary || !TrackCompletion);
-    static_assert(!CurrentLeaves || (!VisitRejected && TrackSummary && !TrackCompletion));
+    static_assert(!CurrentLeaves || (!VisitRejected && !TrackCompletion));
     const auto& left = slices_[position];
     const auto& right = slices_[position + 1U];
     const auto& gate = pair_gates_[position];
@@ -1487,8 +1619,14 @@ private:
       history_prefix.resize(history.size());
     auto accepts = [&](std::size_t depth) {
 #if defined(__BMI2__)
-      if constexpr(PackedHistory)
+      if constexpr(PackedHistory) {
+        // A joint leaf callback can use the packed history even if this
+        // phase's ordinary one-row lookup needs the scalar route.
+        if constexpr(CurrentLeaves && !TrackSummary)
+          if(!gather_mask)
+            return history_all_accepts(history.data(), depth);
         return depth < geometry_.short_window() ? std::uint8_t{0xffU} : gather_table[_pext_u64(packed_history, gather_mask)];
+      }
 #endif
       return history_all_accepts(history.data(), depth);
     };
@@ -1618,8 +1756,12 @@ private:
       constexpr bool ancestry_allowed = true;
       ++cursor;
       if constexpr(CurrentLeaves) {
-        if(ancestry_allowed)
+        if constexpr(TrackSummary)
           batch_callback(left_node, right_node, history, summary, checkpoint, worker);
+        else if constexpr(PackedHistory)
+          batch_callback(left_node, right_node, history, [&] { return accepts(parent_depth); }, packed_history, checkpoint, worker);
+        else
+          batch_callback(left_node, right_node, history, [&] { return accepts(parent_depth); }, std::nullopt, checkpoint, worker);
       } else {
         const auto active = accepts(parent_depth);
 #ifndef NDEBUG
@@ -1662,7 +1804,7 @@ private:
   static void execute_indexed_gate_range(void* opaque, std::size_t checkpoint, std::size_t worker) {
     auto& context = *static_cast<IndexedGateWalkContext<VisitRejected, TrackSummary, TrackCompletion, BatchCallback>*>(opaque);
 #if defined(__BMI2__)
-    if(context.solver->geometry_acceptance_.packed_history_mask() != 0) {
+    if((CurrentLeaves && !TrackSummary) || context.solver->geometry_acceptance_.packed_history_mask() != 0) {
       context.solver->template walk_indexed_gate_range<VisitRejected, TrackSummary, TrackCompletion, CurrentLeaves, true>(context.position, checkpoint, worker,
         context.long_start, context.short_start, *context.callback);
       return;
@@ -1772,7 +1914,7 @@ private:
     execute_indexed_tasks(gate.index_starts.size(), options_.worker_count, &context, &execute_indexed_gate_range<VisitRejected, false, true, false, decltype(callback)>);
   }
 
-  template <class LeafCallback> void walk_current_edges_parallel(std::size_t position, LeafCallback&& leaf_callback) {
+  template <bool Summary = true, class LeafCallback> void walk_current_edges_parallel(std::size_t position, LeafCallback&& leaf_callback) {
     const auto& gate = pair_gates_.at(position);
     if(!gate.index_ready(pair_gate_depth_) || pair_gate_depth_ != slices_[position].depth() || slices_[position].depth() != slices_[position + 1U].depth()) {
       throw std::logic_error("parallel current-edge walk requires an indexed leaf gate");
@@ -1784,12 +1926,14 @@ private:
     for(auto& scratch : parallel_gate_scratch_) {
       if(scratch.history.size() < required_depth)
         scratch.history.resize(required_depth);
-      if(scratch.frames.size() < required_depth)
+      if constexpr(Summary)
         scratch.frames.resize(required_depth);
+      else
+        scratch.compact_frames.resize(required_depth);
     }
     auto callback = std::forward<LeafCallback>(leaf_callback);
-    IndexedGateWalkContext<false, true, false, decltype(callback)> context{this, position, 0, 0, &callback};
-    execute_indexed_tasks(gate.index_starts.size(), options_.worker_count, &context, &execute_indexed_gate_range<false, true, false, true, decltype(callback)>);
+    IndexedGateWalkContext<false, Summary, false, decltype(callback)> context{this, position, 0, 0, &callback};
+    execute_indexed_tasks(gate.index_starts.size(), options_.worker_count, &context, &execute_indexed_gate_range<false, Summary, false, true, decltype(callback)>);
   }
 
   [[nodiscard]] bool can_walk_candidate_pair_batches_parallel(std::size_t position) const noexcept {
@@ -2081,7 +2225,7 @@ private:
     };
 
     phase(bcaf_active ? "  implicit relation: right reach + bcaf suffix" : "  implicit relation: right reach");
-    apply_partition_restriction(slices_.size() - 1U, normal.back().right);
+    restrict_leaves(slices_.size() - 1U, normal.back().right);
     seed_suffix(slices_.size() - 1U);
     for(std::size_t i = adjacency_count; i > 0; --i) {
       const auto relation = i - 1U;
@@ -2126,7 +2270,7 @@ private:
             witness[relation][1].set(left_leaf);
         });
       }
-      apply_partition_restriction(relation, normal[relation].right);
+      restrict_leaves(relation, normal[relation].right);
       seed_suffix(relation);
       monitor_memory_cap();
     }
@@ -2139,7 +2283,7 @@ private:
       witness[position][0].or_source_range(normal[position].left, leaves.begin, skip.begin);
       witness[position][0].or_source_range(normal[position].left, skip.end, leaves.end);
     };
-    apply_partition_restriction(0, normal.front().left);
+    restrict_leaves(0, normal.front().left);
     seed_prefix(0);
 
     auto live_leaf = [&](std::size_t position, Node leaf) {
@@ -2389,7 +2533,7 @@ private:
         else
           run_edges.template operator()<false>();
       }
-      apply_partition_restriction(i + 1U, normal[i + 1U].left);
+      restrict_leaves(i + 1U, normal[i + 1U].left);
       seed_prefix(i + 1U);
       if(next_gates[i].size() == 0)
         return false;
@@ -2637,6 +2781,11 @@ private:
     if(height_ < long_window)
       return std::nullopt;
 
+    if(boundary_search_) {
+      if(auto result = sparse_completion())
+        return result;
+    }
+
     std::vector<TagPair> suffix;
     suffix.reserve(slices_.size());
     for(const auto& slice : slices_)
@@ -2655,16 +2804,24 @@ private:
     });
 
     for(std::size_t i = slices_.size() - 1; i > 0; --i) {
-      walk_current_edges(i - 1U, [&](Node left_leaf, Node right_leaf, const auto&, const PairPathSummary& summary) {
+      auto visit = [&](Node left_leaf, Node right_leaf, const PairPathSummary& summary) {
         const auto last = summary.last_left_nonzero;
         const bool zero_tail = last == std::numeric_limits<std::size_t>::max() || last < short_start;
-        if(!suffix[i][0].get(right_leaf) || !zero_tail)
+        if(!zero_tail || !suffix[i][0].get(right_leaf))
           return;
-        suffix[i - 1][0].set(left_leaf);
-        if(suffix[i][1].get(right_leaf) || (last != std::numeric_limits<std::size_t>::max() && last >= long_start)) {
-          suffix[i - 1][1].set(left_leaf);
-        }
-      });
+        suffix[i - 1][0].atomic_set(left_leaf);
+        if(suffix[i][1].get(right_leaf) || (last != std::numeric_limits<std::size_t>::max() && last >= long_start))
+          suffix[i - 1][1].atomic_set(left_leaf);
+      };
+      if(can_walk_current_edges_parallel(i - 1U)) {
+        walk_current_edges_parallel(i - 1U, [&](Node l, Node r, const auto&, const PairPathSummary& summary, std::size_t, std::size_t) {
+          visit(l, r, summary);
+        });
+      } else {
+        walk_current_edges(i - 1U, [&](Node l, Node r, const auto&, const PairPathSummary& summary) {
+          visit(l, r, summary);
+        });
+      }
     }
 
     Node first = slices_.front().leaf_end();

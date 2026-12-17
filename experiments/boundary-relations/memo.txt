@@ -1,0 +1,54 @@
+checkpoint loaded: benchmark-artifacts/checkpoints/case1_66 at row 66
+compiled 1517 distinct tables
+pass 1 position 17
+pass 1 position 16
+pass 1 position 15
+pass 1 position 14
+pass 1 position 13
+pass 1 position 12
+pass 1 position 11
+pass 1 position 10
+pass 1 position 9
+pass 1 position 8
+pass 1 position 7
+pass 1 position 6
+pass 1 position 5
+pass 1 position 4
+pass 1 position 3
+pass 1 position 2
+pass 1 position 1
+pass 1 position 0
+pass 0 position 0
+pass 0 position 1
+pass 0 position 2
+pass 0 position 3
+pass 0 position 4
+pass 0 position 5
+pass 0 position 6
+pass 0 position 7
+pass 0 position 8
+pass 0 position 9
+pass 0 position 10
+pass 0 position 11
+pass 0 position 12
+pass 0 position 13
+pass 0 position 14
+pass 0 position 15
+pass 0 position 16
+pass 0 position 17
+edges 94583633 quartet 16612029 independent 20737682 both 9685052
+leaves 19505095 quartet 4924403 independent 6268867 both 3408536
+hits 0 85992512 misses 8591121
+hits 1 86640053 misses 7943580
+117956 raw 1497 distinct
+1 1421369
+2 1885467
+4 2760797
+8 4260762
+16 7093307
+32 11723972
+64 19254717
+128 31275717
+256 48888770
+512 71169449
+1024 91605468

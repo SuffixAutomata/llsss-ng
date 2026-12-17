@@ -1,0 +1,6 @@
+checkpoint,height,lookback,leaves,labels,labels_with_local_interest,max_leaves_per_tagged_label,same_height_both,earlier_heights_compared,earlier_both,method
+case1_66,66,14,19505095,16683163,17031105,13,0,51,0,product
+case2_43,43,25,85078865,85078865,85078865,1,0,8,0,fixed zero prefix
+case3_43,43,14,629854339,371819845,412770883,34,0,28,0,product
+case4_29,29,14,116697580,86880386,94453244,3,0,14,0,product
+case5_40,40,14,817168308,377559764,426850560,113,0,25,0,product

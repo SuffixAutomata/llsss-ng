@@ -1,0 +1,673 @@
+#include "phase_tail.hpp"
+#include "solver.hpp"
+
+#include <atomic>
+#include <unordered_map>
+
+namespace rlife::llsss {
+
+// Each join answers a bounded existence question. At cut h there are
+// 'rows' unrestricted rows and then S forced zero rows. Any earlier
+// solution can be padded through the bound. Work right to left over the
+// OLD slice graph, computing sets of possible tails at each vertical cut.
+//
+// Two implementations share the same local product. The layered version
+// stores each message at an old leaf. When histories fit in a word, the
+// shared version can use a shorter suffix from a different horizontal
+// position and pad it with background at the right edge.
+struct Solver::TerminalSearch {
+  using Tree = SuccinctSliceTree;
+  using Word = PhaseTail::Word;
+  using Id = std::uint32_t;
+  using Bytes = std::vector<std::uint8_t>;
+  using Limit = PhaseTail::Limit;
+  struct Stop {};
+
+  // On the edge A,B,C -> B,C a message on B,C stores the entire
+  // Cartesian domain of B and a concrete C. The suffix backpointer works
+  // for *every* B in the domain. 'seen' records a first-tile witness.
+  // In layered mode ref = local leaf number, next = next layer's index.
+  // In shared mode (ref,next) is a pointer to an immutable earlier suffix.
+  struct Item {
+    Word domain;
+    Id column;
+    Id ref;
+    Id next : 31;
+    Id seen : 1;
+
+    bool same(const Item& other) const { return column == other.column && domain == other.domain; }
+    bool earlier(const Item& other) const {
+      return column < other.column || (column == other.column && domain < other.domain);
+    }
+    bool preferred(const Item& other) const {
+      if(!same(other))
+        return earlier(other);
+      if(seen != other.seen)
+        return seen > other.seen;
+      return ref == other.ref ? next < other.next : ref < other.ref;
+    }
+    bool operator<(const Item& other) const { return ref == other.ref ? preferred(other) : ref < other.ref; }
+    bool operator==(const Item& other) const { return ref == other.ref && same(other); }
+  };
+  struct Record {
+    Word pair;
+    Item item;
+    bool operator<(const Record& other) const { return pair == other.pair ? item.preferred(other.item) : pair < other.pair; }
+    bool operator==(const Record& other) const { return pair == other.pair && item.same(other.item); }
+  };
+
+  // Only one worker at a time handles a shared pair. The item list grows
+  // by sorted runs after a whole layer, so vector indices stay valid.
+  struct Vertex {
+    Word pair;
+    std::vector<Item> items;
+    std::unordered_map<Id, Id> processed;
+    std::vector<Id> ends;
+  };
+
+  template <class Entry> struct alignas(64) Buffer {
+    std::vector<Entry> output;
+    Bytes history;
+    std::vector<std::pair<Id, Word>> cache;
+    Word visits = 0, reused = 0, new_edges = 0;
+  };
+
+  // Limit work before touching the old frontier. A retry at a later cut
+  // is safe even when a worker aborts in the middle of a relation.
+  static constexpr Word max_items = 16000000;
+  static constexpr Word max_visits = 1000000000;
+  static constexpr Word batch = 4096;
+  std::atomic<Word> emitted = 0, visited = 0;
+  Word retained = 0, remembered = 0;
+
+  Solver& s;
+  const std::size_t h, n, start;
+  const unsigned rows;
+  const int workers;
+  const PhaseTail plan;
+
+  TerminalSearch(Solver& solver, unsigned free_rows)
+      : s(solver), h(s.height_), n(s.slices_.size()), start(s.geometry_.short_window()), rows(free_rows),
+        workers(s.options_.verbose ? 1 : s.options_.worker_count),
+        plan(s.geometry_acceptance_, s.geometry_, s.rule_, h, rows) {
+    if(!s.pair_gates_ready_ || s.slices_.back().leaf_count() != 1)
+      throw Limit{};
+    for(const auto& slice : s.slices_)
+      if(slice.leaf_count() >= std::numeric_limits<Id>::max())
+        throw Limit{};
+  }
+
+  template <class Action> void parallel(std::size_t size, Action action) const {
+    if(workers > 1) {
+      execute_indexed_tasks(size, workers, &action, [](void* context, std::size_t index, std::size_t worker) {
+        (*static_cast<Action*>(context))(index, worker);
+      });
+    } else {
+      for(std::size_t index = 0; index < size; ++index)
+        action(index, 0);
+    }
+  }
+
+  void check_stop() {
+    s.monitor_memory_cap();
+    if(s.memory_cap_reached_ || checkpoint_interrupt_requested_)
+      throw Stop{};
+  }
+
+  // If the live set is sparse, fix the right lineage and enumerate only
+  // incoming edges. The first S rows are all zero in every old slice.
+  template <class Label, class Visit>
+  void incoming(std::size_t i, Bytes& history, Label label, Visit visit) const {
+    const auto first = s.slices_[i].leaf_begin();
+    s.walk_fixed_right<false>(i, start, history, label,
+                              [&](Node v, Id column) { visit(static_cast<Id>(v - first), column); }, [] {});
+  }
+
+  // Apply the phase product to an interval of states on one old edge.
+  // The optional D-history bound depends only on the left leaf (old A,B).
+  template <class Entry>
+  void join(Buffer<Entry>& buf, const std::vector<Item>& from, Id first, Id last, const std::uint8_t* end,
+            bool border, bool witness, Id ref, Word pair = 0) {
+    if(first == last)
+      return;
+    const auto prefix = plan.prefix(end);
+    Word earlier = 0;
+    auto history = [&] {
+      if(!earlier) {
+        if constexpr(std::is_same_v<Entry, Item>) {
+          auto& saved = buf.cache[ref % buf.cache.size()];
+          if(saved.first != ref + 1)
+            saved = {ref + 1, plan.history(end)};
+          earlier = saved.second;
+        } else {
+          earlier = plan.history(end);
+        }
+      }
+      return earlier;
+    };
+    for(auto k = first; k < last; ++k) {
+      if((buf.visits++ % batch) == 0) {
+        if(visited.fetch_add(batch, std::memory_order_relaxed) >= max_visits)
+          throw Limit{};
+        if(checkpoint_interrupt_requested_)
+          throw Stop{};
+      }
+      const auto& item = from[k];
+      if(border && !witness && !item.seen)
+        continue;
+      plan.extend(prefix, item.domain, item.column, border, history, [&](Word domain, unsigned b) {
+        if(buf.output.size() % batch == 0 && emitted.fetch_add(batch, std::memory_order_relaxed) >= max_items)
+          throw Limit{};
+        const Item entry{domain, b, ref, k, static_cast<unsigned>(witness) | item.seen};
+        if constexpr(std::is_same_v<Entry, Item>)
+          buf.output.push_back(entry);
+        else
+          buf.output.push_back({pair, entry});
+        return false;
+      });
+    }
+  }
+
+  struct Counts {
+    Word visits = 0, generated = 0, reused = 0;
+  };
+
+  // Large layers can spend more time ordering messages than joining
+  // them. Scatter to disjoint buckets with one writer per input range.
+  // Layered messages must remain ordered by leaf ID for the dense walk.
+  // Shared messages only need each pair's items together and sorted.
+  template <class Entry>
+  void bucket_sort(std::vector<Entry>& joined, std::vector<Buffer<Entry>>& parts, Id highest_leaf) {
+    constexpr unsigned buckets = 256;
+    using Histogram = std::array<Id, buckets>;
+    std::vector<Histogram> offsets(parts.size());
+    const auto shift = highest_leaf > 255 ? std::bit_width(highest_leaf) - 8 : 0;
+    auto bucket = [&](const Entry& entry) -> unsigned {
+      if constexpr(std::is_same_v<Entry, Item>)
+        return entry.ref >> shift;
+      else
+        return (entry.pair * 0x9e3779b97f4a7c15ULL) >> 56;
+    };
+    parallel(parts.size(), [&](std::size_t i, std::size_t) {
+      for(const auto& entry : parts[i].output)
+        ++offsets[i][bucket(entry)];
+    });
+    Id end = 0;
+    std::array<Id, buckets + 1> starts{};
+    for(unsigned b = 0; b < buckets; ++b) {
+      for(auto& row : offsets) {
+        const auto n = row[b];
+        row[b] = end;
+        end += n;
+      }
+      starts[b + 1] = end;
+    }
+    joined.resize(end);
+    parallel(parts.size(), [&](std::size_t i, std::size_t) {
+      auto pos = offsets[i];
+      for(const auto& entry : parts[i].output)
+        joined[pos[bucket(entry)]++] = entry;
+    });
+    parts.clear();
+    Histogram used{};
+    parallel(buckets, [&](std::size_t b, std::size_t) {
+      auto first = joined.begin() + starts[b], last = joined.begin() + starts[b + 1];
+      std::sort(first, last);
+      used[b] = std::unique(first, last) - first;
+    });
+    Id count = 0;
+    for(unsigned b = 0; b < buckets; ++b) {
+      if(used[b] && count < starts[b]) {
+        auto first = joined.begin() + starts[b];
+        std::move(first, first + used[b], joined.begin() + count);
+      }
+      count += used[b];
+    }
+    joined.resize(count);
+  }
+
+  template <class Entry>
+  std::vector<Entry> collect(std::vector<Buffer<Entry>>& parts, Counts& count, Id highest_leaf = 0) {
+    for(const auto& part : parts) {
+      count.generated += part.output.size();
+      count.visits += part.visits;
+      count.reused += part.reused;
+      remembered += part.new_edges;
+    }
+    if(remembered > 2 * max_items || count.generated > max_items)
+      throw Limit{};
+    check_stop();
+    std::vector<Entry> joined;
+    // Ties on the interface prefer a suffix carrying a witness. Either
+    // backpointer is good if the witness flag is the same.
+    if(count.generated >= 16384 && workers > 1) {
+      bucket_sort(joined, parts, highest_leaf);
+    } else {
+      joined.reserve(count.generated);
+      for(auto& part : parts)
+        joined.insert(joined.end(), part.output.begin(), part.output.end());
+      parts.clear();
+      std::sort(joined.begin(), joined.end());
+      joined.erase(std::unique(joined.begin(), joined.end()), joined.end());
+    }
+    emitted = 0;
+    visited = 0;
+    return joined;
+  }
+
+  void report(std::size_t i, const Counts& count, std::size_t fresh) {
+    retained += fresh;
+    if(s.options_.phase_timings)
+      std::cerr << "Terminal slice " << i << " states " << fresh << " visits " << count.visits
+                << " emitted " << count.generated << " reused " << count.reused << '\n';
+    if(retained > 2 * max_items)
+      throw Limit{};
+    check_stop();
+  }
+
+  // Check the remaining left boundary, enumerating only here the possible
+  // first column. All old rows have already passed this boundary.
+  bool accepts_left(const Item& item, Bytes& path, unsigned& first) const {
+    const auto left = s.options_.left_edge;
+    if(left == EdgeMode::Background) {
+      first = 0;
+      if(item.column)
+        return false;
+      for(int t = 0; t < s.geometry_.period; ++t)
+        if(!(item.domain & (Word{1} << (8 * t))))
+          return false;
+      return true;
+    }
+    path.resize(h + rows + start, 0);
+    return plan.enumerate(item.domain, [&](unsigned a) {
+      for(unsigned j = 0; j < rows; ++j)
+        path[h + j] = (((a >> j) & 1U) << 1) | ((item.column >> j) & 1U);
+      for(auto j = h; j < path.size(); ++j)
+        if(!s.geometry_acceptance_.boundary_step(path.data(), j, left, Side::Left, path[j]).accepted)
+          return false;
+      first = a;
+      return true;
+    });
+  }
+
+  template <class Label>
+  void write_pair(Board& result, std::size_t i, Label label, unsigned a, unsigned b) const {
+    for(auto j = start; j < h + rows; ++j) {
+      const auto value = j < h ? label(j) : (((a >> (j - h)) & 1U) << 1) | ((b >> (j - h)) & 1U);
+      if(i == 0)
+        result[j][0] = value >> 1;
+      else if(result[j][i] != (value >> 1))
+        throw std::logic_error("terminal backpointer lost its shared column");
+      result[j][i + 1] = value & 1U;
+    }
+  }
+
+  // Ordinary position-dependent variant, using a dense right-leaf index
+  // for large ranges and a selective traversal for sparse ranges.
+  std::vector<Item> layer(std::size_t i, const std::vector<Item>& from) {
+    const auto& left = s.slices_[i];
+    const auto& right = s.slices_[i + 1];
+    const auto plain = local_prefix_uninteresting_range(left, s.geometry_.long_window());
+    std::vector<Buffer<Item>> parts(workers);
+    for(auto& buf : parts) {
+      buf.history.resize(h);
+      buf.cache.resize(4096);
+    }
+    auto visit = [&](Id l, Id first, Id last, const std::uint8_t* end, std::size_t w) {
+      const auto v = left.leaf_begin() + l;
+      join(parts[w], from, first, last, end, !i, v < plain.begin || v >= plain.end, l);
+    };
+    struct Range {
+      Id leaf, first, last;
+    };
+    std::vector<Range> ranges;
+    for(Id j = 0; j < from.size();) {
+      const auto first = j, leaf = from[j++].ref;
+      while(j < from.size() && from[j].ref == leaf)
+        ++j;
+      ranges.push_back({leaf, first, j});
+    }
+    if(h < 4096 && ranges.size() * (16 * h + 32) < s.pair_gates_[i].size()) {
+      parallel(ranges.size(), [&](std::size_t index, std::size_t w) {
+        const auto range = ranges[index];
+        const auto labels = right.lineage(right.leaf_begin() + range.leaf);
+        auto& history = parts[w].history;
+        incoming(i, history, [&](auto d) { return labels[d]; }, [&](Id l, Id) {
+          visit(l, range.first, range.last, history.data() + h, w);
+        });
+      });
+    } else {
+      std::vector<Id> begin(right.leaf_count() + 1);
+      for(auto range : ranges)
+        begin[range.leaf + 1] = range.last - range.first;
+      std::partial_sum(begin.begin(), begin.end(), begin.begin());
+      auto process = [&](Node l, Node r, const auto& history, std::size_t worker) {
+        r -= right.leaf_begin();
+        visit(l - left.leaf_begin(), begin[r], begin[r + 1], history.data() + h, worker);
+      };
+      if(s.can_walk_current_edges_parallel(i)) {
+        s.walk_current_edges_parallel<false>(i, [&](Node l, Node r, const auto& history, auto&&, auto, auto, auto worker) {
+          process(l, r, history, worker);
+        });
+      } else {
+        s.walk_current_edges(i, [&](Node l, Node r, const auto& history, const auto&) { process(l, r, history, 0); });
+      }
+    }
+    Counts count;
+    auto result = collect(parts, count, static_cast<Id>(left.leaf_count() - 1));
+    result.shrink_to_fit();
+    report(i, count, result.size());
+    return result;
+  }
+
+  [[nodiscard]] std::optional<Board> layered() {
+    std::vector<std::vector<Item>> states(n);
+    states.back().push_back({PhaseTail::zero_column, 0, 0, 0, 0});
+    for(auto j = n - 1; j > 0; --j) {
+      states[j - 1] = layer(j - 1, states[j]);
+      if(states[j - 1].empty())
+        return std::nullopt;
+    }
+    unsigned a = 0;
+    Bytes path;
+    Id cached = std::numeric_limits<Id>::max();
+    for(auto item : states.front()) {
+      if(cached != item.ref) {
+        cached = item.ref;
+        path = s.slices_.front().lineage(s.slices_.front().leaf_begin() + item.ref);
+      }
+      if(!item.seen || !accepts_left(item, path, a))
+        continue;
+      Board result(h + rows, Bytes(s.width_));
+      for(std::size_t i = 0; i < n; ++i) {
+        const auto& tree = s.slices_[i];
+        const auto labels = tree.lineage(tree.leaf_begin() + item.ref);
+        write_pair(result, i, [&](auto d) { return labels[d]; }, a, item.column);
+        a = item.column;
+        if(i + 1 < n)
+          item = states[i + 1][item.next];
+      }
+      return result;
+    }
+    return std::nullopt;
+  }
+
+  // Shared variant. The high half stores the full left column above the
+  // cut (omitting S fixed zeros), and the low half the right column.
+  unsigned label(Word pair, std::size_t depth) const {
+    const auto bits = pair >> (depth - start);
+    return ((bits >> 31) & 2U) | (bits & 1U);
+  }
+  bool contains(const Tree& tree, Word pair) const {
+    Node node = tree.level_begin(start);
+    for(auto j = start; j < h; ++j) {
+      const auto block = tree.child_block(node);
+      const auto bit = 1U << label(pair, j);
+      if(!(block.mask & bit))
+        return false;
+      node = block.first + std::popcount(block.mask & (bit - 1));
+    }
+    return true;
+  }
+
+  // Merge-difference one sorted run against all earlier runs of a vertex.
+  // A witness may replace a weaker message for subsequent joins. Keep the
+  // old entry intact because it might be referenced by a shorter suffix.
+  static std::size_t append(Vertex& vertex, std::vector<Record>& records, std::size_t first, std::size_t last) {
+    auto& dst = vertex.items;
+    Id prev = 0;
+    for(auto end : vertex.ends) {
+      if(first == last)
+        return 0;
+      auto at = first;
+      for(auto k = first; k < last; ++k) {
+        const auto& item = records[k].item;
+        while(prev < end && dst[prev].earlier(item))
+          ++prev;
+        if(prev < end && dst[prev].same(item) && dst[prev].seen >= item.seen)
+          continue;
+        if(at != k)
+          records[at] = records[k];
+        ++at;
+      }
+      prev = end;
+      last = at;
+    }
+    if(first != last) {
+      dst.reserve(dst.size() + last - first);
+      for(auto at = first; at < last; ++at)
+        dst.push_back(records[at].item);
+      vertex.ends.push_back(dst.size());
+    }
+    return last - first;
+  }
+
+  [[nodiscard]] std::optional<Board> shared() {
+    // The all-zero seed points to itself. Following it pads a shorter
+    // suffix out to the requested width, even for a cut at i = 0.
+    std::vector<Vertex> active;
+    std::unordered_map<Word, Id> index;
+    active.push_back({0, {{PhaseTail::zero_column, 0, 0, 0, 0}}, {}, {1}});
+    index.emplace(0, 0);
+    const auto first_tile = 0x100000001ULL * ((Word{1} << s.geometry_.subtile_count) - 1);
+
+    for(auto j = n - 1; j > 0; --j) {
+      const auto i = j - 1;
+      std::vector<Buffer<Record>> parts(workers);
+      for(auto& buf : parts)
+        buf.history.resize(h);
+      parallel(active.size(), [&](std::size_t id, std::size_t worker) {
+        auto& old = active[id];
+        if(!contains(s.slices_[j], old.pair))
+          return;
+        auto& buf = parts[worker];
+        incoming(i, buf.history, [&](auto d) { return label(old.pair, d); }, [&](Id, Id column) {
+          // For the same old triple the join is position independent.
+          // At the left edge there is no D column, so redo all intervals
+          // without the optional D probe.
+          auto [pos, inserted] = old.processed.try_emplace(column, 0);
+          buf.new_edges += inserted;
+          const auto first = i ? pos->second : 0U;
+          buf.reused += first;
+          pos->second = old.items.size();
+          const Word pair = (Word{column} << 32) | (old.pair >> 32);
+          join(buf, old.items, first, pos->second, buf.history.data() + h, !i, pair & first_tile, id, pair);
+        });
+      });
+
+      // Do not make a new suffix visible in the same layer. Otherwise the
+      // algorithm could assemble a path wider than the available space.
+      Counts count;
+      auto records = collect(parts, count);
+      std::size_t fresh = 0;
+      for(std::size_t k = 0; k < records.size();) {
+        const auto pair = records[k].pair;
+        const auto first = k;
+        while(k < records.size() && records[k].pair == pair)
+          ++k;
+        auto [it, added] = index.try_emplace(pair, active.size());
+        if(added)
+          active.push_back({pair, {}, {}, {}});
+        fresh += append(active[it->second], records, first, k);
+      }
+      report(i, count, fresh);
+    }
+    Bytes path(h);
+    unsigned a = 0;
+    for(const auto& vertex : active) {
+      if(!contains(s.slices_.front(), vertex.pair))
+        continue;
+      for(auto j = start; j < h; ++j)
+        path[j] = label(vertex.pair, j);
+      for(auto item : vertex.items) {
+        if(!item.seen || !accepts_left(item, path, a))
+          continue;
+        Board result(h + rows, Bytes(s.width_));
+        auto pair = vertex.pair;
+        for(std::size_t i = 0; i < n; ++i) {
+          write_pair(result, i, [&](auto d) { return label(pair, d); }, a, item.column);
+          a = item.column;
+          pair = active[item.ref].pair;
+          item = active[item.ref].items[item.next];
+        }
+        return result;
+      }
+    }
+    return std::nullopt;
+  }
+
+  // Return the earliest end of this particular witness, discarding any
+  // padding. Check every ordinary geometry projection and both boundaries
+  // again, including the old prefix and the full empty closing window.
+  void finalize(Board& result) const {
+    auto blank = [](const Bytes& row) { return std::ranges::none_of(row, [](auto b) { return b != 0; }); };
+    const auto tile = s.geometry_.subtile_count;
+    if(!std::all_of(result.begin(), result.begin() + start, blank) ||
+       std::all_of(result.begin() + start, result.begin() + start + tile, blank))
+      throw std::logic_error("invalid terminal background or witness");
+    while(blank(result.back()))
+      result.pop_back();
+    result.resize(((result.size() + tile - 1) / tile) * tile + start, Bytes(s.width_));
+    if(result.size() > h + rows + start || result.size() > s.return_height_ || !s.geometry_.complete_tile(result.size()))
+      throw std::logic_error("terminal completion outside the requested bound");
+
+    Bytes path(result.size());
+    for(std::size_t i = 0; i + 1 < n; ++i) {
+      for(std::size_t j = 0; j < result.size(); ++j) {
+        const auto& row = result[j];
+        const auto label = (row[i] << 2) | (row[i + 1] << 1) | row[i + 2];
+        if(!(s.geometry_acceptance_.interior_mask(path.data(), j) & (1U << label)))
+          throw std::logic_error("terminal completion violates a CA equation");
+        path[j] = geometry_pair_triple_order[label];
+      }
+    }
+    for(auto side : {Side::Left, Side::Right}) {
+      const auto edge = side == Side::Left ? s.options_.left_edge : s.options_.right_edge;
+      const auto i = side == Side::Left ? 0U : n - 1;
+      for(std::size_t j = 0; j < result.size(); ++j) {
+        path[j] = (result[j][i] << 1) | result[j][i + 1];
+        if(!s.geometry_acceptance_.boundary_step(path.data(), j, edge, side, path[j]).accepted)
+          throw std::logic_error("terminal completion violates a boundary");
+      }
+    }
+  }
+
+  std::optional<Board> run() {
+    // Large right frontiers make the table of distinct spatial histories
+    // expensive. This heuristic changes only the execution strategy.
+    const bool share = h - start <= 32 && s.slices_[n - 2].leaf_count() <= 5000;
+    if(s.options_.phase_timings)
+      std::cerr << "Terminal cut " << h << " free " << rows << " target " << h + rows + start
+                << " mode " << (share ? "shared" : "layered") << '\n';
+    check_stop();
+    auto result = share ? shared() : layered();
+    if(result)
+      finalize(*result);
+    return result;
+  }
+};
+
+void Solver::initialize_terminal_search() {
+  const auto start = geometry_.short_window();
+  const auto tile = static_cast<std::size_t>(geometry_.subtile_count);
+  const auto p = static_cast<unsigned>(geometry_.period);
+  if(!rule_.accepts(0) || !magic_background(options_.start, 0).width)
+    throw std::runtime_error("terminal search requires @bg(W) and a stable zero background");
+  if(options_.return_by > std::numeric_limits<std::size_t>::max() / tile)
+    throw std::runtime_error("--return-by is too large for this geometry");
+  if(options_.terminal_rows && *options_.terminal_rows > 3ULL * p)
+    throw std::runtime_error("--terminal-rows exceeds three times the period");
+  if(!options_.explicitly_set.contains("boundary_rows"))
+    options_.boundary_rows = start < 3 || options_.boundary_gap == 2 ? 2 : 3;
+  const bool supported = p >= 2 && p <= 8 && geometry_.displacement > 0 && geometry_.displacement < geometry_.period &&
+                         options_.right_edge == EdgeMode::Background;
+  if(options_.probe_returns) {
+    if(!supported)
+      throw std::runtime_error("--probe-returns needs a background right edge and 0 < k < p <= 8");
+    if(options_.probe_returns > (no_cut - start - tile) / tile)
+      throw std::runtime_error("--probe-returns interval is too large");
+    probe_cut_ = start + tile + options_.probe_returns * tile;
+  }
+  if(!options_.return_by)
+    return;
+  return_height_ = options_.return_by * tile;
+
+  // We need one complete active tile between the two zero windows.
+  if(return_height_ < 2 * start + tile) {
+    return_cut_ = start;
+    return;
+  }
+  // The row search itself always answers the bounded question. A phase
+  // join just lets us stop it earlier when the geometry is supported.
+  return_cut_ = return_height_;
+  if(!supported)
+    return;
+
+  const auto available = return_height_ - 2 * start - tile;
+  const auto choice = available + tile <= 32 + 3 * p ? 3 * p : 5 * p / 2;
+  const auto rows = std::min<std::size_t>(available, options_.terminal_rows.value_or(choice));
+  return_cut_ = return_height_ - start - rows;
+  if(geometry_.history_window(geometry_.subtile_position(return_cut_)) > 32)
+    return_cut_ += tile - geometry_.subtile_position(return_cut_);
+}
+
+std::optional<int> Solver::try_terminal() {
+  const auto start = geometry_.short_window();
+  if(height_ < geometry_.long_window() || height_ >= return_height_) {
+    std::cout << "no return by W position " << options_.return_by << '\n';
+    return finish(0, "bounded");
+  }
+
+  const bool probe = height_ < return_cut_;
+  const auto remaining = return_height_ - start - height_;
+  unsigned rows;
+  if(probe) {
+    // A probe borrows the current frontier, even for an unbounded run.
+    // A miss or work limit leaves all its continuations available.
+    const auto tile = static_cast<std::size_t>(geometry_.subtile_count);
+    const auto interval = tile * options_.probe_returns;
+    probe_cut_ = height_ <= no_cut - interval ? height_ + interval : no_cut;
+    const unsigned p = geometry_.period;
+    const auto choice = height_ - start <= 32 ? 3 * p : 5 * p / 2;
+    rows = std::min<std::size_t>(remaining, options_.terminal_rows.value_or(choice));
+    rows -= rows % tile;
+  } else {
+    probe_cut_ = no_cut;
+    rows = remaining;
+  }
+  phase("terminal boundary join");
+  try {
+    auto completion = TerminalSearch(*this, rows).run();
+    if(completion) {
+      height_ = completion->size();
+      completion_at_current_row_ = true;
+      std::cout << "completion at flattened depth " << height_ << " (w_pos " << geometry_.position_string(height_) << ")\n";
+      emit_board(*completion, "completion");
+      return finish(0, "completion");
+    }
+    if(!probe || rows == remaining) {
+      std::cout << "no return by W position " << options_.return_by << " (cut at " << height_ << ")\n";
+      return finish(0, "bounded");
+    }
+  } catch(const TerminalSearch::Limit&) {
+    // No destructive update has taken place. Try a narrower join a few
+    // rows later, eventually letting the ordinary solver reach the bound.
+    if(!probe) {
+      const auto step = std::max(2U, (rows + 3) / 4);
+      return_cut_ = rows ? height_ + std::min(step, rows) : return_height_;
+      if(return_cut_ < return_height_ && geometry_.history_window(geometry_.subtile_position(return_cut_)) > 32)
+        return_cut_ += geometry_.subtile_count - geometry_.subtile_position(return_cut_);
+    }
+    std::cerr << "terminal join at " << height_ << " exceeded limits, continuing the row search\n";
+  } catch(const TerminalSearch::Stop&) {
+    // Report the incomplete run at the untouched frontier.
+  }
+  if(checkpoint_interrupt_requested_)
+    return finish_interrupted();
+  monitor_memory_cap();
+  if(memory_cap_reached_)
+    return finish(0, "memory_cap");
+  return std::nullopt;
+}
+
+} // namespace rlife::llsss

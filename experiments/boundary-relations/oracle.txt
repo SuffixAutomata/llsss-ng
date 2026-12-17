@@ -1,0 +1,52 @@
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_15 at row 15
+paths 11
+edges 19 quartet 19 independent 8 both 8
+leaves 14 quartet 14 independent 8 both 8
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_16 at row 16
+paths 121
+edges 105 quartet 105 independent 18 both 18
+leaves 46 quartet 46 independent 14 both 14
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_17 at row 17
+paths 1331
+edges 631 quartet 242 independent 44 both 44
+leaves 164 quartet 87 independent 26 both 26
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_18 at row 18
+paths 14641
+edges 3969 quartet 314 independent 197 both 88
+leaves 610 quartet 105 independent 79 both 47
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_19 at row 19
+paths 3993
+edges 1669 quartet 130 independent 115 both 45
+leaves 391 quartet 69 independent 72 both 46
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_20 at row 20
+paths 5082
+edges 2008 quartet 283 independent 140 both 55
+leaves 489 quartet 136 independent 80 both 50
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_21 at row 21
+paths 6468
+edges 2428 quartet 387 independent 194 both 117
+leaves 613 quartet 159 independent 121 both 92
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_22 at row 22
+paths 7252
+edges 3556 quartet 370 independent 196 both 123
+leaves 972 quartet 155 independent 142 both 83
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_23 at row 23
+paths 3038
+edges 1706 quartet 241 independent 150 both 91
+leaves 522 quartet 148 independent 107 both 78
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_24 at row 24
+paths 2917
+edges 1823 quartet 199 independent 281 both 111
+leaves 588 quartet 120 independent 183 both 90
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_25 at row 25
+paths 2519
+edges 1843 quartet 584 independent 306 both 221
+leaves 615 quartet 272 independent 204 both 161
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_26 at row 26
+paths 3359
+edges 2817 quartet 77 independent 306 both 10
+leaves 1015 quartet 54 independent 223 both 14
+checkpoint loaded: /tmp/llsss-probe.OHLCFa/toy/toy_27 at row 27
+paths 3003
+edges 2421 quartet 373 independent 116 both 68
+leaves 872 quartet 229 independent 134 both 93
