@@ -50,3 +50,4 @@ test: $(TARGET) build/structural_regression build/boundary_regression
 	./build/structural_regression
 	./build/boundary_regression
 	python3 tests/boundary_search.py ./$(TARGET)
+	python3 tests/adaptive_checkpoint.py ./$(TARGET)

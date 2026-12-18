@@ -849,7 +849,7 @@ void Solver::initialize_terminal_search() {
     throw std::runtime_error("--terminal-rows exceeds the phase capacity for this return plan");
   if(options_.return_plan != ReturnPlan::Fixed)
     select_return_plan(width);
-  if(!options_.explicitly_set.contains("boundary_rows"))
+  if(!loaded_from_checkpoint_ && !options_.explicitly_set.contains("boundary_rows"))
     options_.boundary_rows = start < 3 || options_.boundary_gap == 2 ? 2 : 3;
   const bool supported = p >= 2 && p <= 8 && geometry_.displacement > 0 && geometry_.displacement < geometry_.period &&
                          options_.right_edge == EdgeMode::Background;
@@ -916,6 +916,13 @@ std::optional<int> Solver::try_terminal() {
     return finish(0, "bounded");
   }
 
+  // Materializing a partition may have moved past the last legal
+  // join. Check the remaining ordinary rows up to the original bound.
+  if(return_height_ - height_ < start) {
+    return_cut_ = return_height_;
+    probe_cut_ = no_cut;
+    return std::nullopt;
+  }
   const bool probe = height_ < return_cut_;
   const bool automatic = adaptive && probe && !options_.probe_returns;
   const auto resident = adaptive ? getMaxRSS() : 0;

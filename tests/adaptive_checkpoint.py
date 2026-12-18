@@ -1,0 +1,100 @@
+"""Exercise both adaptive checkpoint formats and the real partition manager."""
+
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+
+
+binary = Path(sys.argv[1]).resolve()
+manager = [sys.executable, Path(__file__).resolve().parents[1] / "scripts/rlife_manager.py"]
+
+
+def read(path):
+    return json.loads(Path(path).read_text())
+
+
+def run(*args, code=0, interrupt=None):
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+        try:
+            if interrupt:
+                for line in proc.stdout:
+                    if interrupt in line:
+                        proc.send_signal(signal.SIGINT)
+                        break
+            output, _ = proc.communicate(timeout=60)
+            assert proc.returncode == code, (args, proc.returncode, output[-1500:])
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
+def rows():
+    # Exercise the timer, then a user pause, then recursive disk splits.
+    # One byte forces a split before any new choices, down to one job.
+    run(*manager, "start", "rows", "--binary", binary, "--max-memory", "none",
+        "--parts", "3", "--checkpoint-seconds", "1", "--", "--adaptive-returns",
+        "--symmetry", "odd", "--threads", "1", "c7-f2b", "@bg(9)",
+        interrupt="checkpoint saved:", code=130)
+    first = read("rows/attempts/00000001.status.json")
+    assert first["reason"] == "interrupted" and first["choices"] > 0
+    assert first["return_engine"] == "rows" and first["partition_units"] > 1
+    checkpoint = Path(first["checkpoint"])
+    damaged = bytearray(checkpoint.read_bytes())
+    damaged[-1] ^= 1
+    Path("bad").write_bytes(damaged)
+    run(binary, "llsss", "--load", "bad", code=2)
+    run(binary, "llsss", "--load", checkpoint, "--rule", "B36/S23", code=2)
+    run(*manager, "resume", "rows", "--max-memory", "1", code=75)
+    state = read("rows/state.json")
+    assert state["pause_reason"]["kind"] == "memory" and state["stack"]
+    assert state["outcome"] is None
+    run(*manager, "resume", "rows", "--max-memory", "none", "--threads", "4")
+    state = read("rows/state.json")
+    assert state["outcome"] == "exhausted" and not state["stack"]
+    children = [read(p) for p in Path("rows/attempts").glob("*.status.json")]
+    done = [first] + [s for s in children if s["reason"] == "exhausted"]
+    # Uninterrupted Life c/7 odd search (o4).
+    assert sum(s["choices"] for s in done) == 43034611
+    assert sum(s["kept"] for s in done) == 22630161
+    assert max(s["deepest_prefix"] for s in done) == 355
+
+
+def slices():
+    # Interrupt inside a speculative join. Its frontier must still be
+    # intact, with no negative proof until every column has been joined.
+    run(binary, "llsss", "--adaptive-returns=slices", "--save", "pause", "--threads", "2",
+        "--phase-timings", "--symmetry", "odd", "--status-output", "stop.json",
+        "--return-by", "74", "3c7-f2b", "@bg(11)", interrupt="Terminal cut ", code=130)
+    first = read("stop.json")
+    assert first["reason"] == "interrupted" and "no_return_through_w_position" not in first
+    run(binary, "llsss", "--load", first["checkpoint"], "--status-output", "whole.json")
+    assert read("whole.json")["reason"] == "bounded"
+    run(binary, "partition", "--materialize", "--parts", "2", "--output", "children",
+        "--load", first["checkpoint"], "--", "--status-output", "{name}.json")
+    for i in (1, 2):
+        child = read(f"save-{i}.json")
+        assert child["height"] == first["height"] + 1 and child["reason"] == "row_limit"
+        run(binary, "llsss", "--load", child["checkpoint"], "--threads", "1",
+            "--status-output", "child.json")
+        result = read("child.json")
+        assert result["return_by_w_position"] == 74 and result["reason"] in ("bounded", "exhausted")
+
+    # A diagonal witness and its immediate predecessor bound.
+    for w, outcome in [(23, "bounded"), (24, "completion")]:
+        path = Path(f"glider{w}")
+        run(*manager, "start", path, "--binary", binary, "--max-memory", "1", "--",
+            "--adaptive-returns", "--return-by", str(w), "c4d-f2b", "@bg(6)", code=75)
+        run(*manager, "resume", path, "--max-memory", "none")
+        assert read(path / "state.json")["outcome"] == outcome
+        assert bool((path / "results.rle").read_text().strip()) == (outcome == "completion")
+
+
+if os.name == "posix":
+    with tempfile.TemporaryDirectory() as work:
+        os.chdir(work)
+        rows()
+        slices()

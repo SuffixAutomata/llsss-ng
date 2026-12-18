@@ -13,6 +13,7 @@ inline constexpr std::array<std::uint8_t, 16> checkpoint_magic_ = {
     'R', 'L', 'I', 'F', 'E', '-', 'L', 'L', 'S', 'S', 'S', '-', 'C', 'P', 0, 1,
 };
 inline constexpr std::uint32_t checkpoint_version_ = 7;
+inline constexpr std::uint32_t adaptive_checkpoint_version_ = 8;
 inline constexpr std::uint32_t oldest_checkpoint_version_ = 4;
 inline constexpr std::size_t checkpoint_buffer_size_ = 8U * 1024U * 1024U;
 
@@ -373,11 +374,50 @@ inline void Solver::load_checkpoint(const std::string& path) {
   std::array<std::uint8_t, checkpoint_magic_.size()> magic{};
   reader.bytes(magic.data(), magic.size());
   const auto checkpoint_version = reader.u32();
-  if(magic != checkpoint_magic_ || checkpoint_version < oldest_checkpoint_version_ || checkpoint_version > checkpoint_version_) {
+  if(magic != checkpoint_magic_ || checkpoint_version < oldest_checkpoint_version_ || checkpoint_version > adaptive_checkpoint_version_) {
     throw std::runtime_error("unsupported checkpoint format: " + path);
   }
 
-  merge_checkpoint_config(read_config(reader, checkpoint_version));
+  const auto saved = read_config(reader, checkpoint_version);
+  merge_checkpoint_config(saved);
+  if(checkpoint_version == adaptive_checkpoint_version_) {
+    // Pin the chosen engine. A new auto-selection policy must never
+    // reinterpret a row queue as a slice frontier (or vice versa).
+    if(options_.explicitly_set.contains("boundary_rows") || options_.boundary_gap || options_.rolling_cover ||
+       options_.return_strip || options_.terminal_rows || !options_.bcaf || !options_.detect_ends ||
+       !options_.halt_on_ends || options_.halt_height >= 0 || options_.partial_mode != PartialMode::None)
+      throw std::runtime_error("cannot change adaptive search constraints on resume");
+    options_.return_plan = reader.boolean() ? ReturnPlan::Rows : ReturnPlan::Slices;
+    options_.return_by = reader.u32();
+    options_.probe_returns = reader.u32();
+    if(reader.boolean())
+      options_.terminal_rows = reader.u32();
+    options_.boundary_rows = reader.u32();
+    options_.boundary_gap = reader.u32();
+    options_.rolling_cover = reader.u32();
+    options_.return_strip = reader.u32();
+    const auto seconds = reader.u32();
+    if(!options_.explicitly_set.contains("checkpoint_seconds") && options_.save_mode == SaveMode::Pause)
+      options_.checkpoint_seconds = seconds;
+    if(options_.row_limit) {
+      options_.save_mode = SaveMode::Pause;
+      options_.checkpoint_seconds = 0;
+    }
+    if(options_.boundary_rows < 1 || options_.boundary_rows > 3 ||
+       (options_.save_mode != SaveMode::Pause && options_.save_mode != SaveMode::None))
+      throw std::runtime_error("adaptive resume supports --save pause or none");
+    saved_return_cut_ = checkpoint_size(reader.u64(), "return cut");
+    saved_probe_cut_ = checkpoint_size(reader.u64(), "probe cut");
+    confirmed_through_ = checkpoint_size(reader.u64(), "confirmed bound");
+    deepest_prefix_ = checkpoint_size(reader.u64(), "deepest row");
+    row_choices_ = reader.u64();
+    row_kept_ = reader.u64();
+    const auto jobs = reader.u64();
+    if(jobs && options_.return_plan != ReturnPlan::Rows)
+      throw std::runtime_error("unexpected row jobs in slice checkpoint");
+    for(std::uint64_t i = 0; i < jobs; ++i)
+      row_jobs_.push_back(reader.vector_u64());
+  }
   exhausted_ = reader.boolean();
   completion_at_current_row_ = reader.boolean();
   width_ = checkpoint_size(reader.u64(), "width");
@@ -500,7 +540,8 @@ template <class Tags> inline void Solver::apply_partition_restriction(std::size_
 }
 
 [[nodiscard]] inline std::filesystem::path Solver::checkpoint_path() const {
-  return std::filesystem::path(options_.savedir) / (options_.search_name + "_" + std::to_string(height_));
+  return std::filesystem::path(options_.savedir) /
+    (options_.search_name + "_" + (options_.checkpoint_seconds ? "latest" : std::to_string(height_)));
 }
 
 inline void Solver::save_checkpoint() {
@@ -522,8 +563,31 @@ inline void Solver::save_checkpoint() {
     }
     CheckpointWriter writer(output);
     writer.bytes(checkpoint_magic_.data(), checkpoint_magic_.size());
-    writer.u32(checkpoint_version_);
+    const bool adaptive = options_.return_plan != ReturnPlan::Fixed;
+    writer.u32(adaptive ? adaptive_checkpoint_version_ : checkpoint_version_);
     write_config(writer, options_);
+    if(adaptive) {
+      writer.boolean(use_row_cycle_);
+      writer.u32(options_.return_by);
+      writer.u32(options_.probe_returns);
+      writer.boolean(options_.terminal_rows.has_value());
+      if(options_.terminal_rows)
+        writer.u32(*options_.terminal_rows);
+      writer.u32(options_.boundary_rows);
+      writer.u32(options_.boundary_gap);
+      writer.u32(options_.rolling_cover);
+      writer.u32(options_.return_strip);
+      writer.u32(options_.checkpoint_seconds);
+      writer.u64(return_cut_);
+      writer.u64(probe_cut_);
+      writer.u64(confirmed_through_);
+      writer.u64(deepest_prefix_);
+      writer.u64(row_choices_);
+      writer.u64(row_kept_);
+      writer.u64(row_jobs_.size());
+      for(const auto& job : row_jobs_)
+        writer.vector_u64(job);
+    }
     writer.boolean(exhausted_);
     writer.boolean(completion_at_current_row_);
     writer.u64(width_);
@@ -561,7 +625,10 @@ inline void Solver::save_checkpoint() {
     throw std::runtime_error("cannot replace checkpoint " + path.string() + ": " + error.message());
   }
   last_checkpoint_height_ = height_;
-  std::cout << "checkpoint saved: " << path.string() << '\n';
+  std::cout << "checkpoint saved: " << path.string();
+  if(use_row_cycle_)
+    std::cout << " (" << row_choices_ << " choices, " << row_jobs_.size() << " jobs, deepest " << deepest_prefix_ << ')';
+  std::cout << std::endl;
 }
 
 inline void Solver::write_status(std::string_view reason, int exit_status) const {
@@ -622,8 +689,16 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
     output << ",\n  \"probe_interval\": " << options_.probe_returns;
   if(options_.return_plan != ReturnPlan::Fixed)
     output << ",\n  \"return_engine\": \"" << (use_row_cycle_ ? "rows" : "slices") << "\"";
+  if(options_.return_plan != ReturnPlan::Fixed) {
+    std::size_t units = row_jobs_.size();
+    if(!use_row_cycle_)
+      for(const auto& slice : slices_)
+        units = std::max<std::size_t>(units, slice.leaf_count());
+    output << ",\n  \"partition_units\": " << units << ",\n  \"workers\": " << options_.worker_count;
+  }
   if(use_row_cycle_)
-    output << ",\n  \"deepest_prefix\": " << deepest_prefix_;
+    output << ",\n  \"deepest_prefix\": " << deepest_prefix_ << ",\n  \"choices\": " << row_choices_
+           << ",\n  \"kept\": " << row_kept_;
   if(confirmed_through_)
     output << ",\n  \"no_return_through_w_position\": " << confirmed_through_;
   if(options_.terminal_search())
@@ -657,8 +732,12 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
 }
 
 inline int Solver::finish(int status, std::string_view reason) {
-  const bool completed_search = reason == "completion" || reason == "exhausted";
-  if(options_.save_mode != SaveMode::None && (options_.save_mode != SaveMode::Pause || !completed_search))
+  const bool completed_search = reason == "completion" || reason == "exhausted" || reason == "bounded";
+  // A witness may have been found by a speculative join, beyond the
+  // stored frontier. Only unfinished adaptive work is resumable.
+  if(completed_search && options_.return_plan != ReturnPlan::Fixed)
+    last_checkpoint_height_.reset();
+  else if(options_.save_mode != SaveMode::None && (options_.save_mode != SaveMode::Pause || !completed_search))
     save_checkpoint();
   write_status(reason, status);
   return status;
@@ -666,7 +745,7 @@ inline int Solver::finish(int status, std::string_view reason) {
 
 inline int Solver::finish_interrupted() {
   if(use_row_cycle_) {
-    std::cout << "row search interrupted, exiting without checkpoint\n";
+    std::cout << "row search interrupted, " << row_jobs_.size() << " pending jobs\n";
     return finish(130, "interrupted");
   }
   if(options_.partition_constraint.has_value()) {

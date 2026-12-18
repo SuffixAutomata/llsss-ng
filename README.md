@@ -10,9 +10,36 @@ make -j8 && ./rlife llsss --adaptive-returns --threads "$threads" --phase-progre
 ```
 
 `--adaptive-returns` automatically selects the engine to find one ship at
-any length. This mode has no checkpoints. Use a B/S or Hensel rule with a
-stable blank background. For speed Kc/P use `KcP-f2b` orthogonally or
+any length. Use a B/S or Hensel rule with a stable blank background.
+For speed Kc/P use `KcP-f2b` orthogonally or
 `KcPd-f2b` diagonally. Omit K when it equals one, as in `c4d-f2b`.
+
+## Long searches
+
+Use the same parameters with the manager for automatic checkpoints and
+partitioning. Choose a new directory for each search. Leave headroom
+above the soft memory cap for a sweep, a split and checkpoint I/O.
+
+```sh
+python3 scripts/rlife_manager.py start runs/ship --max-memory 7GiB -- \
+  --adaptive-returns --threads "$threads" --phase-progress \
+  --rule "$rule" --symmetry "$symmetry" "$speed" "@bg($N)"
+```
+
+Press **Ctrl+C** once and wait for `state=paused`. The manager also saves
+every 180 seconds at the next safe point. Use `--checkpoint-seconds 60`
+before `--` to change the interval. Add `--return-by W` after `--` for a
+bounded search. The manager writes any ship to `runs/ship/results.rle`.
+
+```sh
+python3 scripts/rlife_manager.py status runs/ship
+python3 scripts/rlife_manager.py resume runs/ship
+```
+
+If a branch cannot split further, the manager pauses. You can add
+`--max-memory 12GiB` or `--threads 8` to `resume`. Keep the run directory
+intact. See [checkpoint details](ADAPTIVE_SEARCH.md#checkpointing-and-partitioning)
+for storage options and how the two engines split work.
 
 ## Width and symmetry
 
@@ -34,12 +61,14 @@ and even K, except diagonal `gse`, which requires even P and odd K.
 
 ## Search options
 
-Add flags before `"$speed"`.
+Add flags before `"$speed"` for a direct `./rlife llsss` run.
 
 | Flag | Effect |
 |---|---|
 | `--return-by 85` | Limit the search to 85 [W tiles](ADAPTIVE_SEARCH.md#what-the-search-decides), including both blank windows. |
 | `--max-memory 7GiB` | Set a soft memory cap. Hitting it leaves the search inconclusive. |
+| `--save pause` | Save unfinished work on Ctrl+C or a memory stop. Resume with `./rlife llsss --load FILE` using the printed path. |
+| `--checkpoint-seconds 180` | Also refresh `saves/save_latest` periodically. Use `--savedir DIR` to separate runs. |
 | `--partial-output ship.rle` | Save all phases of a found ship. The file is cleared at startup. |
 | `--status-output result.json` | Save the final outcome and search statistics. |
 | `--phase-timings` | Print timings and work counts. |

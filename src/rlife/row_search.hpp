@@ -116,6 +116,7 @@ public:
     return Answer::Defer;
   }
 
+  std::size_t replay_root() const { return replay_; }
   bool replaying() const { return replay_ != 0; }
   bool stop_replay(std::uint64_t choices) const { return replay_ && choices - first_ >= 64; }
   void leave(std::size_t h) {
@@ -136,6 +137,8 @@ template <class Cycle> class Search {
     std::vector<Row> prefix;
     typename Cycle::Payload data;
     int zeros;
+    int offset = 2; // 2 chooses a fresh order, -1 fills a gap
+    Row later = 0;
   };
 
   const Order& order_;
@@ -159,6 +162,92 @@ template <class Cycle> class Search {
   std::uint64_t reported_choices_ = 0, last_choices_ = 0;
   std::size_t reported_deepest_ = 0;
 
+  // The durable queue contains value data only. Rebuild pointers, memo
+  // tables and cycle detection from the job on the receiving worker.
+  using Packed = std::vector<Word>;
+  std::vector<Packed>* saved_ = nullptr;
+  std::atomic<bool> pausing_ = false;
+  std::chrono::steady_clock::time_point deadline_;
+  const unsigned values_;
+  static constexpr bool projected = requires(typename Cycle::State s) { s.position; };
+
+  Packed pack(const Job& job) const {
+    Packed out{Cycle::words, projected, static_cast<Word>(job.offset + 1), job.later,
+               static_cast<Word>(job.zeros), job.prefix.size()};
+    out.insert(out.end(), job.prefix.begin(), job.prefix.end());
+    for(int i = 0; i < p_; ++i) {
+      if constexpr(projected) {
+        const auto& list = job.data[i];
+        out.push_back(list.size());
+        out.insert(out.end(), list.begin(), list.end());
+      } else {
+        for(auto v : job.data.ring[i].bits)
+          out.push_back(v);
+        out.push_back(job.data.incoming[i].size());
+        for(const auto& pair : job.data.incoming[i]) {
+          out.push_back(pair.row);
+          for(auto v : pair.below.bits)
+            out.push_back(v);
+        }
+      }
+    }
+    return out;
+  }
+
+  Job unpack(const Packed& in) const {
+    std::size_t pos = 0;
+    auto check = [](bool ok) {
+      if(!ok)
+        throw std::runtime_error("invalid or incompatible row checkpoint job");
+    };
+    auto read = [&]() {
+      check(pos < in.size());
+      return in[pos++];
+    };
+    auto row = [&]() {
+      const auto value = read();
+      check(value < values_);
+      return static_cast<Row>(value);
+    };
+    Job job{};
+    check(read() == Cycle::words && read() == projected);
+    const auto order = read();
+    check(order <= 3 && (projected || order == 1 || order == 3));
+    job.offset = static_cast<int>(order) - 1;
+    job.later = row();
+    const auto zeros = read(), h = read();
+    check(zeros < 2U * p_ && h >= 2U * p_ && h < end_ && h <= in.size() - pos);
+    check(job.offset != -1 || h % p_ != 0);
+    job.zeros = static_cast<int>(zeros);
+    job.prefix.resize(h);
+    for(auto& v : job.prefix)
+      v = row();
+    for(int i = 0; i < p_; ++i) {
+      if constexpr(projected) {
+        const auto n = read();
+        check(n <= values_);
+        job.data[i].resize(n);
+        for(auto& v : job.data[i])
+          v = row();
+      } else {
+        for(auto& v : job.data.ring[i].bits)
+          v = read();
+        const auto n = read();
+        check(n <= values_);
+        job.data.incoming[i].resize(n);
+        for(auto& pair : job.data.incoming[i]) {
+          pair.row = row();
+          for(auto& v : pair.below.bits)
+            v = read();
+        }
+      }
+    }
+    check(pos == in.size());
+    return job;
+  }
+
+  std::size_t queued() const { return pending_.size() + (saved_ ? saved_->size() : 0); }
+
   void progress(std::size_t h, std::size_t deepest) {
     std::lock_guard lock(mutex_);
     reported_choices_ += 1U << 20;
@@ -170,7 +259,7 @@ template <class Cycle> class Search {
       // Each worker reports in batches. Only the final counters include
       // the last incomplete batch on every worker.
       const auto rate = (reported_choices_ - last_choices_) / (seconds * 1e6);
-      std::cout << "row cycles: at least " << reported_choices_ << " choices, " << pending_.size()
+      std::cout << "row cycles: at least " << reported_choices_ << " choices, " << queued()
                 << " queued subtrees, current worker at prefix " << h
                 << ", deepest reported " << reported_deepest_ << ", " << rate
                 << " M choices/s, " << elapsed << " s elapsed\n" << std::flush;
@@ -191,15 +280,20 @@ template <class Cycle> class Search {
     std::unique_lock lock(mutex_);
     if(finished)
       --busy_;
-    changed_.wait(lock, [&] { return stop_ || !pending_.empty() || !busy_; });
-    if(stop_ || pending_.empty()) {
+    changed_.wait(lock, [&] { return stop_ || pausing_ || queued() || !busy_; });
+    if(stop_ || pausing_ || !queued()) {
       changed_.notify_all();
       return false;
     }
     ++busy_;
-    job = std::move(pending_.back());
-    pending_.pop_back();
-    need_work_.store(workers_ > 1 && pending_.size() < static_cast<unsigned>(workers_), std::memory_order_relaxed);
+    if(!pending_.empty()) {
+      job = std::move(pending_.back());
+      pending_.pop_back();
+    } else {
+      job = unpack(saved_->back());
+      saved_->pop_back();
+    }
+    need_work_.store(workers_ > 1 && queued() < static_cast<unsigned>(workers_), std::memory_order_relaxed);
     return true;
   }
 
@@ -208,7 +302,7 @@ template <class Cycle> class Search {
     if(stop_ || !need_work_)
       return;
     pending_.push_back({{path, path + h}, cycle_.release(frame.state, h % p_), frame.zeros});
-    need_work_.store(pending_.size() < static_cast<unsigned>(2 * workers_), std::memory_order_relaxed);
+    need_work_.store(queued() < static_cast<unsigned>(2 * workers_), std::memory_order_relaxed);
     changed_.notify_one();
   }
 
@@ -247,6 +341,33 @@ template <class Cycle> class Search {
     void leave(std::size_t h) { heads[frames[h].bucket] = frames[h].previous; }
   };
 
+  void suspend(Stack& stack, std::size_t initial, std::size_t h, Row x, std::size_t replay) {
+    pausing_ = true;
+    changed_.notify_all();
+    // take() consumed x, but we have not explored it. A sampled replay
+    // is already proved empty, so only its ancestors still own work.
+    if constexpr(projected)
+      --stack.frames[h].state.position;
+    else
+      stack.frames[h].state.ring[h % p_].set(x);
+    for(auto k = initial; k < (replay ? replay : h + 1); ++k) {
+      auto& frame = stack.frames[k];
+      if(!cycle_.pending(frame.state, k % p_))
+        continue;
+      Job job{{stack.path.begin(), stack.path.begin() + k}, cycle_.release(frame.state, k % p_),
+              frame.zeros, frame.state.offset};
+      // At an inverted pair the prefix has a hole at k-1 and the
+      // already selected value at k must survive backtracking.
+      if(job.offset < 0) {
+        job.prefix.back() = 0;
+        job.later = stack.path[k];
+      }
+      auto data = pack(job);
+      std::lock_guard lock(mutex_);
+      saved_->push_back(std::move(data));
+    }
+  }
+
   void explore(Stack& stack, const Job& job, Counts& counts, EndingSchedule& schedule) {
     ++counts.jobs;
     const auto initial = job.prefix.size();
@@ -260,7 +381,13 @@ template <class Cycle> class Search {
         throw std::logic_error("job contains a redundant separator");
     cycle_.load(frames[initial].state, job.data);
     frames[initial].zeros = job.zeros;
-    cycle_.prioritize(frames[initial].state, initial % p_, initial, end_ - initial, job.zeros);
+    if(job.offset == 2)
+      cycle_.prioritize(frames[initial].state, initial % p_, initial, end_ - initial, job.zeros);
+    else if constexpr(projected) {
+      frames[initial].state.offset = job.offset;
+      if(job.offset < 0)
+        path[initial] = job.later;
+    }
     counts.deepest = std::max(counts.deepest, initial);
     std::size_t h = initial;
     unsigned until_split = 1;
@@ -291,9 +418,16 @@ template <class Cycle> class Search {
         continue;
       if((++counts.choices & 16383) == 1) {
         const auto peak = options_.max_rss_bytes ? getMaxRSS() : 0;
-        if(checkpoint_interrupt_requested() || (peak && peak >= options_.max_rss_bytes)) {
-          counts.stopped_rss = peak;
-          stop();
+        if(pausing_ || checkpoint_interrupt_requested() || (peak && peak >= options_.max_rss_bytes) ||
+           (options_.checkpoint_seconds && Clock::now() >= deadline_)) {
+          if(peak && peak >= options_.max_rss_bytes)
+            counts.stopped_rss = peak;
+          if(saved_) {
+            --counts.choices;
+            suspend(stack, initial, h, x, schedule.replay_root());
+          } else {
+            stop();
+          }
           return;
         }
         if constexpr(requires { cycle_.pause_requested(); }) {
@@ -404,7 +538,7 @@ public:
   Search(const Options& options, const Order& order, const RuleTable& rule, unsigned bits, std::size_t end)
     : order_(order), options_(options), cycle_(order, rule, options.left_edge, bits, options.return_by != 0),
       plans_(order, end), p_(order.p),
-      workers_(options.worker_count), end_(end), counts_(workers_) {
+      workers_(options.worker_count), end_(end), counts_(workers_), values_(1U << bits) {
     if(options.left_edge == EdgeMode::Background) {
       mirror_.resize(1U << bits);
       for(unsigned x = 1; x < mirror_.size(); ++x)
@@ -412,22 +546,44 @@ public:
     }
   }
 
-  std::vector<Row> run(Counts& counts) {
-    Job first{};
-    first.prefix.resize(2 * p_);
-    if(cycle_.begin(first.prefix.data() + 2 * p_, first.data, end_ - 2 * p_)) {
+  std::vector<Row> run(Counts& counts, std::vector<Packed>* saved = nullptr,
+                       const std::function<void(const Counts&)>& checkpoint = {}) {
+    saved_ = saved;
+    reported_choices_ = last_choices_ = counts.choices;
+    reported_deepest_ = counts.deepest;
+    if(!queued()) {
+      Job first{};
+      first.prefix.resize(2 * p_);
+      if(!cycle_.begin(first.prefix.data() + 2 * p_, first.data, end_ - 2 * p_))
+        return {};
       pending_.push_back(std::move(first));
       if constexpr(requires { cycle_.restore(pending_); })
         cycle_.restore(pending_);
+    }
+    do {
+      deadline_ = Clock::now() + std::chrono::seconds(options_.checkpoint_seconds);
+      pausing_ = false;
       if(workers_ == 1)
         worker(0);
       else
         execute_indexed_tasks(workers_, workers_, this, [](void* ctx, std::size_t, std::size_t index) {
           static_cast<Search*>(ctx)->worker(index);
         });
-      for(const auto& c : counts_)
+      for(auto& c : counts_) {
         counts.add(c);
-    }
+        c = {};
+      }
+      if(!pausing_ || stop_)
+        break;
+      for(const auto& job : pending_)
+        saved_->push_back(pack(job));
+      pending_.clear();
+      if(checkpoint_interrupt_requested() || counts.stopped_rss || !queued())
+        break;
+      checkpoint(counts);
+      reported_choices_ = counts.choices;
+      reported_deepest_ = counts.deepest;
+    } while(queued() && !checkpoint_interrupt_requested());
     return std::move(solution_);
   }
 };

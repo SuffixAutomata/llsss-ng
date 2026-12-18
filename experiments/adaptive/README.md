@@ -194,7 +194,8 @@ to a full group of seven. Reaching a reported partial depth such as
 
 ### Comparing implementations
 
-The equivalent single-process search below has no checkpoints. Omit
+The single-process command below leaves checkpoints disabled. See the
+[general manager](../../README.md#long-searches) for restartable runs. Omit
 `--return-by` to search at all lengths. The progress log shows the
 deepest prefix reported so far. The final `deepest_prefix` includes
 all workers' maxima, including branches between reports.

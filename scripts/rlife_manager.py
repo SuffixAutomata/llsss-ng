@@ -23,6 +23,7 @@ MANIFEST_VERSION = 1
 DISK_PAUSE_EXIT = 75
 STATUS_REASONS = {
     "memory_cap",
+    "bounded",
     "exhausted",
     "completion",
     "halt",
@@ -31,6 +32,7 @@ STATUS_REASONS = {
 }
 CONTROLLED_LLSSS_OPTIONS = {
     "--save",
+    "--checkpoint-seconds",
     "--savedir",
     "--search-name",
     "--max-memory",
@@ -205,7 +207,7 @@ class Manager:
             max_depth = max(max_depth, child_depth)
 
         completed_by_depth: dict[str, int] = {}
-        terminal_reasons = {"exhausted", "halt", "completion"}
+        terminal_reasons = {"exhausted", "bounded", "halt", "completion"}
         for event in self.manifest.get("events", []):
             if event.get("kind") != "solver_result" or event.get("reason") not in terminal_reasons:
                 continue
@@ -230,6 +232,7 @@ class Manager:
         delete_immediately: bool,
         bfs: bool,
         solver_args: list[str],
+        checkpoint_seconds: int | None = None,
     ) -> "Manager":
         if delete_immediately and archive_dir is not None:
             raise ManagerError("--delete-immediately is mutually exclusive with --archive-dir")
@@ -246,6 +249,9 @@ class Manager:
                 pass
             else:
                 raise ManagerError("--archive-dir must not contain the managed work directory")
+        adaptive = any(arg.split("=")[0] == "--adaptive-returns" for arg in solver_args)
+        if checkpoint_seconds is not None and checkpoint_seconds < 1:
+            raise ManagerError("--checkpoint-seconds must be positive")
         if workdir.exists() and any(workdir.iterdir()):
             raise ManagerError(f"start work directory is not empty: {workdir}")
         workdir.mkdir(parents=True, exist_ok=True)
@@ -273,6 +279,7 @@ class Manager:
                 "boundary_slack": boundary_slack,
                 "traversal": "bfs" if bfs else "dfs",
                 "solver_args": solver_args,
+                "checkpoint_seconds": checkpoint_seconds or (180 if adaptive else None),
                 "halt_w_position": None,
             },
             "next_attempt": 1,
@@ -376,6 +383,8 @@ class Manager:
         if active is not None:
             branches.append(active["branch"])
         for branch in branches:
+            # A loaded adaptive checkpoint may carry its own timer.
+            result.add(self.latest(branch))
             checkpoint = branch.get("checkpoint")
             if checkpoint:
                 result.add(Path(checkpoint).resolve())
@@ -388,7 +397,10 @@ class Manager:
         if active is not None and active.get("action") == "split" and active.get("partition"):
             active_partition = self.absolute(active["partition"]["directory"])
 
-        candidates: set[Path] = set()
+        candidates: set[Path] = {
+            path.resolve() for path in (self.workdir / "checkpoints").glob("*_latest")
+            if path.is_file() and not path.is_symlink() and path.resolve() not in live
+        }
         status_paths = list((self.workdir / "attempts").glob("*.status.json"))
         status_paths.extend((self.workdir / "partitions").glob("*/*.status.json"))
         for status_path in status_paths:
@@ -597,8 +609,14 @@ class Manager:
         completed = self.manifest["progress"]["completed_by_depth"]
         key = str(depth)
         completed[key] = int(completed.get(key, 0)) + 1
+        if "weight" in branch:
+            progress = self.manifest["progress"]
+            total = Fraction(progress.get("completed_weight", "0")) + Fraction(branch["weight"])
+            progress["completed_weight"] = str(total)
 
     def progress_fraction(self) -> Fraction:
+        if "completed_weight" in self.manifest["progress"]:
+            return Fraction(self.manifest["progress"]["completed_weight"])
         parts = int(self.manifest["config"]["parts"])
         result = Fraction(0)
         completed = self.manifest["progress"]["completed_by_depth"]
@@ -622,7 +640,7 @@ class Manager:
         parts = int(self.manifest["config"]["parts"])
         completed = self.progress_fraction()
         percentage = float(completed * 100)
-        if self.manifest["config"].get("traversal", "dfs") == "bfs":
+        if self.manifest["config"].get("traversal", "dfs") == "bfs" or self.manifest["progress"].get("variable_parts"):
             return f"[{percentage:.2f}%]"
 
         depth = max(1, self.current_progress_depth())
@@ -726,13 +744,16 @@ class Manager:
         if halt is not None:
             self.manifest["config"]["halt_w_position"] = int(halt)
 
+    def latest(self, branch: dict[str, Any]) -> Path:
+        return (self.workdir / "checkpoints" / (branch["name"] + "_latest")).resolve()
+
     def command_for_extension(self, branch: dict[str, Any], attempt: dict[str, Any]) -> list[str]:
         config = self.manifest["config"]
         command = [
             config["binary"],
             "llsss",
             "--save",
-            "final",
+            "pause" if config.get("checkpoint_seconds") or "--load" in config["solver_args"] else "final",
             "--savedir",
             str((self.workdir / "checkpoints").resolve()),
             "--search-name",
@@ -744,6 +765,14 @@ class Manager:
             "--partial-output",
             str(self.absolute(attempt["rle"])),
         ]
+        seconds = config.get("checkpoint_seconds")
+        if seconds:
+            command.extend(["--checkpoint-seconds", str(seconds)])
+        # A killed attempt may have refreshed its atomic snapshot
+        # without ever writing a final status. Names are branch-unique.
+        latest = self.latest(branch)
+        if latest.is_file():
+            branch.update(checkpoint=str(latest), initial=False)
         if branch.get("initial"):
             command.extend(config["solver_args"])
         else:
@@ -751,6 +780,8 @@ class Manager:
             halt = config.get("halt_w_position")
             if halt is not None:
                 command.extend(["--halts", f"w_pos:{halt}"])
+        if branch.get("workers"):
+            command.extend(["--threads", str(branch["workers"])])
         return command
 
     @staticmethod
@@ -766,7 +797,7 @@ class Manager:
                 return process.wait(), interrupted
             except KeyboardInterrupt:
                 if not interrupted:
-                    print("manager: pause requested; waiting for rlife to finish its current row", file=sys.stderr, flush=True)
+                    print("manager: pause requested; waiting for rlife to save unfinished work", file=sys.stderr, flush=True)
                     interrupted = True
                 try:
                     if os.name == "posix":
@@ -793,6 +824,9 @@ class Manager:
             reason=status["reason"],
             height=status.get("height"),
             completion=bool(status.get("completion")),
+            engine=status.get("return_engine"),
+            choices=status.get("choices"),
+            deepest=status.get("deepest_prefix"),
         )
         return added
 
@@ -862,9 +896,25 @@ class Manager:
             if checkpoint is None:
                 self.fail("memory-cap stop did not produce a checkpoint")
                 return False
-            active["action"] = "split"
-            active["partition"] = None
-            self.event("branch_split_requested", branch=branch["id"], height=branch["height"])
+            units = int(status.get("partition_units", self.manifest["config"]["parts"]))
+            workers = int(status.get("workers", 1))
+            if status.get("return_engine") == "rows" and units and workers > 1:
+                # Row tables are shared. Reduce live DFS stacks before
+                # dividing the remaining queue into separate files.
+                branch["workers"] = workers // 2
+                self.event("reduce_workers", branch=branch["id"], workers=branch["workers"])
+            elif units < 2:
+                self.manifest["state"] = "paused"
+                self.manifest["pause_reason"] = {"kind": "memory", "stage": "extend"}
+                self.manifest["error"] = "No further split is possible. Resume with a larger --max-memory."
+                self.event("manager_paused", branch=branch["id"], stage="memory")
+            else:
+                active["action"] = "split"
+                active["partition"] = None
+                active["parts"] = min(units, self.manifest["config"]["parts"])
+                if active["parts"] != self.manifest["config"]["parts"]:
+                    self.manifest["progress"]["variable_parts"] = True
+                self.event("branch_split_requested", branch=branch["id"], height=branch["height"])
         elif reason == "interrupted":
             if checkpoint is None:
                 if was_initial and status.get("partition_pending"):
@@ -885,7 +935,8 @@ class Manager:
             self.manifest["state"] = "complete"
             self.manifest["outcome"] = "completion"
             self.manifest["active"] = None
-        elif reason in ("exhausted", "halt"):
+        elif reason in ("exhausted", "bounded", "halt"):
+            self.manifest["terminal"].setdefault(reason, 0)
             self.manifest["terminal"][reason] += 1
             self.complete_progress_branch(branch)
             self.manifest["active"] = None
@@ -914,6 +965,7 @@ class Manager:
             "id": f"partition-{number:08d}",
             "name": f"p{number:08d}",
             "directory": f"partitions/{number:08d}",
+            "parts": active.get("parts", self.manifest["config"]["parts"]),
         }
         active["partition"] = partition
         self.save()
@@ -934,7 +986,8 @@ class Manager:
             print(f"manager: ignoring incomplete partition status {status_path}: {error}", file=sys.stderr)
             return None
         active = self.manifest.get("active")
-        expected_height = int(active["branch"]["height"]) + 1 if active is not None else None
+        advance = 0 if status.get("return_engine") == "rows" else 1
+        expected_height = int(active["branch"]["height"]) + advance if active is not None else None
         if (
             status.get("search_name") != name
             or status["reason"] == "interrupted"
@@ -943,6 +996,8 @@ class Manager:
         ):
             return None
         checkpoint = status.get("checkpoint")
+        if status.get("return_engine") and status["reason"] in ("exhausted", "completion", "bounded"):
+            return name, status_path, rle_path, status
         expected_checkpoint = (directory / f"{name}_{expected_height}").resolve()
         if (
             checkpoint is None
@@ -956,7 +1011,7 @@ class Manager:
         self, partition: dict[str, Any]
     ) -> list[tuple[str, Path, Path, dict[str, Any]]] | None:
         statuses: list[tuple[str, Path, Path, dict[str, Any]]] = []
-        for part in range(1, int(self.manifest["config"]["parts"]) + 1):
+        for part in range(1, int(partition.get("parts", self.manifest["config"]["parts"])) + 1):
             status = self.partition_status(partition, part)
             if status is None:
                 return None
@@ -967,13 +1022,14 @@ class Manager:
         config = self.manifest["config"]
         directory = self.absolute(partition["directory"])
         directory.mkdir(parents=True, exist_ok=True)
+        runtime = ["--threads", str(branch["workers"])] if branch.get("workers") else []
         return [
             config["binary"],
             "partition",
             "--load",
             branch["checkpoint"],
             "--parts",
-            str(config["parts"]),
+            str(partition.get("parts", config["parts"])),
             "--search-name",
             partition["name"],
             "--output",
@@ -983,6 +1039,7 @@ class Manager:
             "--materialize",
             "--force",
             "--",
+            *runtime,
             "--max-memory",
             "none",
             "--status-output",
@@ -1043,6 +1100,8 @@ class Manager:
                 "depth": int(branch["depth"]) + 1,
                 "initial": False,
             }
+            if status.get("return_engine"):
+                child["weight"] = str(Fraction(branch.get("weight", "1")) / len(statuses))
             self.observe_progress_depth(int(child["depth"]))
             artifacts_added |= self.record_status_artifact(
                 f"{partition['id']}-part-{part}", rle_path, child, "materialize", status
@@ -1050,8 +1109,9 @@ class Manager:
             reason = status["reason"]
             if reason == "row_limit" or reason == "memory_cap":
                 children.append(child)
-            elif reason == "exhausted":
-                self.manifest["terminal"]["exhausted"] += 1
+            elif reason in ("exhausted", "bounded"):
+                self.manifest["terminal"].setdefault(reason, 0)
+                self.manifest["terminal"][reason] += 1
                 self.complete_progress_branch(child)
             elif reason == "halt":
                 self.manifest["terminal"]["halt"] += 1
@@ -1101,7 +1161,7 @@ class Manager:
             return False
         terminal = self.manifest["terminal"]
         self.manifest["state"] = "complete"
-        self.manifest["outcome"] = "halt" if terminal["halt"] else "exhausted"
+        self.manifest["outcome"] = "halt" if terminal["halt"] else "bounded" if terminal.get("bounded") else "exhausted"
         self.event("manager_complete", outcome=self.manifest["outcome"])
         self.save()
         self.rebuild_outputs_best_effort()
@@ -1152,7 +1212,7 @@ class Manager:
         if self.manifest["state"] == "complete":
             return 0
         if self.manifest["state"] == "paused":
-            if (self.manifest.get("pause_reason") or {}).get("kind") == "disk_space":
+            if (self.manifest.get("pause_reason") or {}).get("kind") in ("disk_space", "memory"):
                 return DISK_PAUSE_EXIT
             return 130
         return 1
@@ -1177,6 +1237,11 @@ class Manager:
             f"archive={self.manifest['config'].get('archive_dir') or 'none'} "
             f"delete_immediately={bool(self.manifest['config'].get('delete_immediately'))}"
         )
+        if active:
+            latest = self.latest(active["branch"])
+            if latest.is_file():
+                stamp = datetime.fromtimestamp(latest.stat().st_mtime, timezone.utc)
+                print(f"latest checkpoint {latest} ({format_bytes(latest.stat().st_size)}, {stamp.isoformat()})")
         if self.manifest.get("error"):
             print(f"error: {self.manifest['error']}", file=sys.stderr)
         print(f"state: {self.manifest_path}")
@@ -1226,6 +1291,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="delete retired checkpoint payloads as soon as they are no longer live",
     )
+    start.add_argument("--checkpoint-seconds", type=int, help="adaptive snapshot interval (default 180 seconds)")
     start.add_argument("--parts", type=int, default=4)
     start.add_argument("--boundary-slack", type=float, default=1.0)
     start.add_argument(
@@ -1235,6 +1301,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     resume = commands.add_parser("resume", help="resume a paused or failed managed search")
     resume.add_argument("workdir", type=Path)
+    resume.add_argument("--max-memory", help="replace the saved soft memory cap")
+    resume.add_argument("--threads", type=int, help="set workers for remaining branches")
     resume.add_argument("--disk-reserve", help="replace the saved minimum-free-space setting")
     resume_retention = resume.add_mutually_exclusive_group()
     resume_retention.add_argument("--archive-dir", type=Path, help="set or replace the saved archive directory")
@@ -1299,6 +1367,7 @@ def main() -> int:
                 args.delete_immediately,
                 args.bfs,
                 solver_args,
+                args.checkpoint_seconds,
             )
         else:
             if solver_arguments:
@@ -1324,6 +1393,19 @@ def main() -> int:
                 print(f"manager: archived {format_bytes(moved)} of retired checkpoints")
                 manager.print_status()
                 return 0
+            if args.command == "resume" and args.threads is not None:
+                if args.threads <= 0:
+                    raise ManagerError("--threads must be positive")
+                branches = list(manager.manifest["stack"])
+                if manager.manifest["active"]:
+                    branches.append(manager.manifest["active"]["branch"])
+                for branch in branches:
+                    branch["workers"] = args.threads
+                manager.save()
+            if args.command == "resume" and args.max_memory is not None:
+                parse_byte_size(args.max_memory, "--max-memory")
+                manager.manifest["config"]["memory_cap"] = args.max_memory
+                manager.save()
             if args.command == "resume" and manager.configure(
                 args.disk_reserve, args.archive_dir, args.delete_immediately
             ):

@@ -50,6 +50,10 @@ if(BUILD_TESTING)
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/boundary_search.py $<TARGET_FILE:rlife>
   )
   add_test(
+    NAME adaptive_checkpoint
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/adaptive_checkpoint.py $<TARGET_FILE:rlife>
+  )
+  add_test(
     NAME search_regression_full
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/search_regression.sh $<TARGET_FILE:rlife> full
   )
@@ -59,5 +63,5 @@ if(BUILD_TESTING)
   )
   set_tests_properties(search_regression_full PROPERTIES TIMEOUT 300 LABELS "full;regression")
   set_tests_properties(search_smoke PROPERTIES TIMEOUT 60 LABELS "smoke;regression")
-  set_tests_properties(structural_regression boundary_regression boundary_search PROPERTIES TIMEOUT 120 LABELS "regression")
+  set_tests_properties(structural_regression boundary_regression boundary_search adaptive_checkpoint PROPERTIES TIMEOUT 120 LABELS "regression")
 endif()

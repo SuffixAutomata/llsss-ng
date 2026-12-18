@@ -175,9 +175,9 @@ void write_partition_spec(const std::filesystem::path& path, const PartitionSpec
 void print_partition_help(std::ostream& output) {
   output << R"(rlife partition --load CHECKPOINT --parts N [options]
 
-Partition one checkpoint by contiguous leaf intervals in a selected slice.
-By default this writes small .rlp specifiers; --materialize loads each part,
-runs one ordinary extend/prune/report row, and writes child checkpoints.
+Slice checkpoints split into contiguous leaf intervals. By default this
+writes .rlp specifiers. With --materialize each child advances one row.
+Row checkpoints require --materialize and divide the pending job queue.
 
   --load FILE                source checkpoint (required)
   --parts N                  number of partitions (required)
@@ -185,7 +185,7 @@ runs one ordinary extend/prune/report row, and writes child checkpoints.
   --search-name NAME         parent identity for NAME-1, NAME-2, ...
   --output DIRECTORY         output directory (default: FILE.parts)
   --boundary-slack PERCENT   endpoint search radius per ideal part (default: 1)
-  --materialize              write checkpoints after one ordinary row
+  --materialize              advance one slice row or divide saved row jobs
   --part INDEX               materialize only this one-based child
   --dry-run                  print the plan without writing files
   --force                    replace existing partition outputs
@@ -217,16 +217,31 @@ public:
     if(source->exhausted_ || source->slices_.empty() || source->options_.partition_constraint.has_value())
       throw std::runtime_error("cannot partition an exhausted or pending-partition checkpoint");
 
-    const auto slice_index = choose_slice(*source, config);
+    const bool rows = source->use_row_cycle_;
+    if(rows && (!config.materialize || config.slice))
+      throw std::runtime_error("row jobs require --materialize and no --slice");
+    const auto slice_index = rows ? 0 : choose_slice(*source, config);
     const auto& tree = source->slices_[slice_index];
-    if(config.parts > tree.leaf_count())
+    const auto units = rows ? source->row_jobs_.size() : tree.leaf_count();
+    if(rows && config.parts > units)
+      throw std::runtime_error("--parts exceeds the number of unfinished row jobs");
+    if(config.parts > units)
       throw std::runtime_error("--parts exceeds the selected slice's leaf count");
     const auto parent_name = config.search_name.value_or(source->options_.search_name);
     if(!valid_search_name(parent_name))
       throw std::runtime_error("partition search name must be a nonempty filename component");
 
-    const auto plan = make_plan(tree, config.parts, config.slack_percent, parent_name);
-    print_plan(*source, slice_index, plan, config.slack_percent);
+    Plan plan;
+    if(rows) {
+      for(std::size_t i = 0; i < config.parts; ++i) {
+        const auto first = i * units / config.parts, past = (i + 1) * units / config.parts;
+        plan.parts.push_back({first, past, 0, parent_name + '-' + std::to_string(i + 1)});
+        std::cout << plan.parts.back().name << ": " << past - first << " pending row jobs\n";
+      }
+    } else {
+      plan = make_plan(tree, config.parts, config.slack_percent, parent_name);
+      print_plan(*source, slice_index, plan, config.slack_percent);
+    }
 
     auto output_directory = config.output.value_or(default_output_directory(config.load));
     output_directory = std::filesystem::absolute(output_directory).lexically_normal();
@@ -248,7 +263,7 @@ public:
       spec.constraint.source = source->loaded_checkpoint_fingerprint_;
       spec.constraint.height = source->height_;
       spec.constraint.slice = slice_index;
-      spec.constraint.source_leaves = tree.leaf_count();
+      spec.constraint.source_leaves = units;
       spec.constraint.first_leaf = plan.parts[index].first;
       spec.constraint.past_leaf = plan.parts[index].past;
       spec.constraint.part_index = index;
@@ -267,7 +282,7 @@ public:
     const auto inherited_stats_output = source->options_.stats_output;
     source.reset();
 
-    preflight_outputs(source_path, output_directory, specs, source_height, config.materialize, config.force);
+    preflight_outputs(source_path, output_directory, specs, source_height, config.materialize, config.force, rows);
     if(!config.materialize) {
       for(const auto& spec : specs) {
         const auto path = output_directory / (spec.constraint.search_name + ".rlp");
@@ -284,7 +299,8 @@ public:
     for(const auto& spec : specs) {
       auto child = materialize_template;
       child.loadfile = source_path.string();
-      child.partition_constraint = spec.constraint;
+      if(!rows)
+        child.partition_constraint = spec.constraint;
       child.row_limit = 1U;
       child.halt_height = -1;
       child.save_mode = SaveMode::Final;
@@ -312,7 +328,22 @@ public:
       ensure_not_source_output(child.stats_output, "slice-stats output", source_path);
       ensure_not_source_output(child.status_output, "status output", source_path);
       std::cout << "materializing partition " << child.search_name << '\n';
-      const auto status = Solver(std::move(child)).run();
+      Solver solver(std::move(child));
+      if(rows) {
+        if(solver.loaded_checkpoint_fingerprint_ != spec.constraint.source)
+          throw std::runtime_error("row checkpoint changed during partitioning");
+        auto& jobs = solver.row_jobs_;
+        jobs.resize(spec.constraint.past_leaf);
+        jobs.erase(jobs.begin(), jobs.begin() + spec.constraint.first_leaf);
+        // The parent owns its historical counters. Each child counts
+        // only its own work, making the totals additive.
+        solver.row_choices_ = solver.row_kept_ = solver.deepest_prefix_ = 0;
+        solver.finish(0, "row_limit");
+        if(checkpoint_interrupt_requested())
+          return 130;
+        continue;
+      }
+      const auto status = solver.run();
       if(status != 0)
         return status;
     }
@@ -619,11 +650,11 @@ private:
   }
 
   static void preflight_outputs(const std::filesystem::path& source, const std::filesystem::path& directory, const std::vector<PartitionSpec>& specs,
-    std::size_t height, bool materialize, bool force) {
+    std::size_t height, bool materialize, bool force, bool rows) {
     if(materialize && height == std::numeric_limits<std::size_t>::max())
       throw std::overflow_error("partition materialization row overflow");
     for(const auto& spec : specs) {
-      const auto filename = materialize ? spec.constraint.search_name + '_' + std::to_string(height + 1U) : spec.constraint.search_name + ".rlp";
+      const auto filename = materialize ? spec.constraint.search_name + '_' + std::to_string(height + (rows ? 0U : 1U)) : spec.constraint.search_name + ".rlp";
       const auto path = directory / filename;
       auto temporary = path;
       temporary += ".tmp";

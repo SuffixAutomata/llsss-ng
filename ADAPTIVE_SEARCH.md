@@ -28,10 +28,10 @@ For example, these are two distinct questions in Life.
 
 The first run has no length limit. The second has at most 57 flattened
 rows between the two 14-row windows. The tests use fresh background
-starts with the first-tile activity filter. The general adaptive engine
-has no checkpoint or periodic partial output. The separate
+starts with the first-tile activity filter. The [manager](README.md#long-searches)
+can pause and resume both engines. The specialized
 [odd HighLife launcher](experiments/adaptive/README.md#running-and-monitoring-from-a-terminal)
-can save and resume a 3c/7 search.
+uses a separate checkpoint format.
 
 | Status | Meaning |
 |---|---|
@@ -61,6 +61,53 @@ symmetric patterns too. A smaller width fits by padding at the right.
 With `s = gcd(k,p)`, changing the spatial or temporal origin by one
 changes the first active **tile** by `p/s` or `k/s`. These integers are
 coprime, so the first activity can be placed in the required tile.
+
+## Checkpointing and partitioning
+
+Direct adaptive searches save only when requested. `--save pause` writes
+unfinished work on interrupt or a soft memory stop. `--checkpoint-seconds N`
+also replaces a single snapshot periodically. A safe point may come later
+than N seconds. The solver writes a temporary file, checksums the contents
+and renames it over the previous snapshot. A completed search can leave
+the last periodic snapshot on disk. Use the final status for the outcome.
+
+Resume with `./rlife llsss --load FILE`. Supply only runtime overrides such
+as `--threads`, `--max-memory`, `--partial-output` or `--status-output`.
+The version 8 checkpoint pins the engine, rule, geometry, edge conditions,
+first-tile filter and original W bound. Versions 4 through 7 remain
+readable for ordinary searches.
+
+* **Rows.** Every worker returns the untried siblings at each active depth
+  plus the current choice if it has already been taken. Donated choices
+  belong to their receiving job. The snapshot includes each prefix, the
+  remaining phase domains, conditional pairs, trailing zeros and any
+  out-of-order row awaiting its predecessor. A timing replay of a branch
+  already proved empty can be discarded. Lookup tables, repeated-window
+  indexes and timing estimates can be rebuilt. Workers can resume in a
+  different order. The manager reduces concurrency first, then splits the
+  saved queue into disjoint groups. The shared row tables must still fit.
+* **Slices.** A checkpoint stores the last committed trees and gates, the
+  next cuts and the last proven bound. An interrupted sweep or ending join
+  leaves the previous frontier available. Only a completed negative join
+  can advance the bound. A split assigns disjoint ranges of leaves in one
+  slice. Each child applies its range in an ordinary one-row step before
+  any new ending probe. Every possible completion crosses a leaf in one
+  of those ranges.
+
+The manager keeps a parent until the child results and queue are durable.
+Use `--parts N` before `--` to change the maximum fan-out from four.
+The progress percentage weights children equally. It need not track
+elapsed time. A witness ends the entire search. A negative result requires
+all branches to finish, and any merely bounded branch limits the combined
+claim to that W. Memory and disk pauses leave the result undecided.
+
+The cap is soft. A single sweep, loading a parent, materializing a child or
+writing a snapshot can exceed it. The manager reserves free disk space
+equal to the cap by default. Use `--disk-reserve SIZE` to change this, or
+`--delete-immediately` to discard retired payloads after each commit.
+After an abrupt stop, ensure the old solver has exited before resuming.
+The manager uses the newest atomic snapshot of an unfinished branch,
+falling back to the parent work item if no snapshot exists.
 
 ## Two representations of an ending
 

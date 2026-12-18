@@ -48,12 +48,26 @@ int Solver::search_row_cycles() {
   const bool projected = bits >= 10 && rows::projectable(order) && !dense_pairs;
   if(options_.phase_timings)
     std::cout << "row support: " << (projected ? "projected" : "dense") << '\n';
+  auto update = [&](const rows::Counts& total) {
+    deepest_prefix_ = total.deepest;
+    row_choices_ = total.choices;
+    row_kept_ = total.kept;
+  };
+  counts.deepest = deepest_prefix_;
+  counts.choices = row_choices_;
+  counts.kept = row_kept_;
+  auto* queue = options_.save_mode == SaveMode::None && row_jobs_.empty() ? nullptr : &row_jobs_;
+  auto checkpoint = [&](const rows::Counts& total) {
+    update(total);
+    last_checkpoint_height_.reset();
+    save_checkpoint();
+  };
   auto run = [&]<unsigned Words>() {
     if constexpr(Words >= 16)
       if(projected)
-        return rows::Search<rows::ProjectedCycle<Words>>(options_, order, rule_, bits, end).run(counts);
+        return rows::Search<rows::ProjectedCycle<Words>>(options_, order, rule_, bits, end).run(counts, queue, checkpoint);
     if constexpr(Words <= 64)
-      return rows::Search<rows::DenseCycle<Words>>(options_, order, rule_, bits, end).run(counts);
+      return rows::Search<rows::DenseCycle<Words>>(options_, order, rule_, bits, end).run(counts, queue, checkpoint);
     else
       throw std::logic_error("wide row without a projection");
   };
@@ -70,7 +84,8 @@ int Solver::search_row_cycles() {
     case 7: path = run.template operator()<2>(); break;
     default: path = run.template operator()<1>(); break;
   }
-  deepest_prefix_ = counts.deepest;
+  update(counts);
+  last_checkpoint_height_.reset();
   if(options_.phase_timings)
     std::cout << "row-cycle jobs=" << counts.jobs << " choices=" << counts.choices << " kept=" << counts.kept
               << " loops=" << counts.loops << " joins=" << counts.joins << " deferred=" << counts.deferred
@@ -95,14 +110,18 @@ int Solver::search_row_cycles() {
     emit_board(result, "completion");
     return finish(0, "completion");
   }
-  if(checkpoint_interrupt_requested())
+  // With checkpointing enabled, a drained queue is a complete proof
+  // even when the interrupt arrived during the final timing replay.
+  // An empty checkpoint would be interpreted as a fresh root on load.
+  const bool unfinished = !queue || !row_jobs_.empty();
+  if(unfinished && checkpoint_interrupt_requested())
     return finish_interrupted();
   if(counts.stopped_rss) {
     memory_cap_reached_ = true;
     memory_cap_observed_ = counts.stopped_rss;
   }
   monitor_memory_cap();
-  if(memory_cap_reached_)
+  if(unfinished && memory_cap_reached_)
     return finish(0, "memory_cap");
   if(options_.return_by) {
     std::cout << "no return by W position " << options_.return_by << '\n';

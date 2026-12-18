@@ -221,7 +221,7 @@ template <unsigned K> struct Solver::BoundarySearch::Sweep {
       : s(solver), plan(p), h(s.height_), n(s.slices_.size()), workers(s.options_.verbose ? 1 : s.options_.worker_count),
         right(n), tails(n), keep(n), output(n - 1) {}
 
-  // Adaptive jobs do not write checkpoints. Between columns all
+  // Between columns all
   // workers have joined, and neither pass has changed the input. We
   // can abandon an oversized block without completing the other pass.
   void check_stop() const {

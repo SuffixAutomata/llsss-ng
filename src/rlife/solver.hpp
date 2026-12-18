@@ -122,6 +122,7 @@ struct Options {
   bool phase_timings = false;
   SaveMode save_mode = SaveMode::Pause;
   int save_every = 1;
+  unsigned checkpoint_seconds = 0;
   std::string savedir = "saves";
   std::string search_name = "save";
   std::string loadfile;
@@ -345,7 +346,7 @@ inline void print_help(std::ostream& out) {
   out <<
     R"(rlife llsss [options] <geometry> <start>
 
-Orthogonal and diagonal fixed-width LLSSS using succinct two-column slice trees.
+Fixed-width spaceship search using rolling rows or two-column slice trees.
 
   <geometry>                 c4-f2b, 2c5-f2b, c5d-f2b, ...
   <start>                    @bg(W), @bg:W, an RLE file, or an ASCII grid
@@ -359,8 +360,8 @@ Orthogonal and diagonal fixed-width LLSSS using succinct two-column slice trees.
   --ends default|none        zero-background completion detection (default)
   --[no-]halt-on-ends        halt after the first completion (default: halt)
   --halts w_pos:N            stop at logical W-tile position N
-  --max-memory SIZE          soft peak-RSS cap; stop after the current row
-  --save MODE                none, pause, final, or every:N (default: pause)
+  --max-memory SIZE          soft peak-RSS cap, checked at safe points
+  --save MODE                none, pause, final, or every:N (adaptive default: none, otherwise pause)
   --savedir DIRECTORY        save under DIRECTORY (default: saves/)
   --search-name NAME         persistent search identity (default: save)
   --load FILE                resume a checkpoint; geometry/start may be omitted
@@ -380,7 +381,8 @@ Orthogonal and diagonal fixed-width LLSSS using succinct two-column slice trees.
   --probe-returns N          try an early completion every N W tiles from @bg
   --adaptive-returns         adapt the search for one ship, optionally with --return-by
                              use =rows or =slices to select the algorithm
-                             all three imply bcaf, no checkpoints or partials
+                             implies bcaf, no partials. Use --save pause for resume
+  --checkpoint-seconds N     refresh an adaptive checkpoint every N seconds
   --terminal-rows N          cap free rows in the final join (0..3p, adaptive slices up to 4p)
   -h, --help                 show this help
 
@@ -499,6 +501,9 @@ inline Options parse_cli(int argc, char** argv) {
     } else if(current == "--max-memory" || current == "--max-rss") {
       options.max_rss_bytes = parse_memory_size(argument(current));
       options.explicitly_set.insert("max_rss");
+    } else if(current == "--checkpoint-seconds") {
+      options.checkpoint_seconds = unsigned_integer(current);
+      options.explicitly_set.insert("checkpoint_seconds");
     } else if(current == "--save") {
       options.explicitly_set.insert("save");
       const auto value = argument(current);
@@ -633,14 +638,18 @@ inline Options parse_cli(int argc, char** argv) {
     options.explicitly_set.insert("geometry");
     options.explicitly_set.insert("start");
   }
+  if(options.checkpoint_seconds && options.loadfile.empty() && options.return_plan == ReturnPlan::Fixed)
+    throw std::runtime_error("--checkpoint-seconds requires adaptive search");
   if(options.terminal_search()) {
     if(options.halt_height >= 0 || !options.loadfile.empty() || !options.halt_on_ends || !options.detect_ends ||
        (options.explicitly_set.contains("bcaf") && !options.bcaf) ||
-       (options.explicitly_set.contains("save") && options.save_mode != SaveMode::None) ||
+       (options.explicitly_set.contains("save") && options.save_mode != SaveMode::None &&
+        (options.return_plan == ReturnPlan::Fixed || options.save_mode != SaveMode::Pause)) ||
        (options.explicitly_set.contains("partials") && options.partial_mode != PartialMode::None))
-      throw std::runtime_error("terminal search requires a fresh BCAF search, halt on completion, no --halts, no saves or partials");
+      throw std::runtime_error("terminal search requires a fresh BCAF search, halt on completion, no --halts or partials, and only adaptive searches allow --save pause");
     options.bcaf = true;
-    options.save_mode = SaveMode::None;
+    if(!options.explicitly_set.contains("save") && !options.checkpoint_seconds)
+      options.save_mode = SaveMode::None;
     options.partial_mode = PartialMode::None;
   } else if(options.terminal_rows) {
     throw std::runtime_error("--terminal-rows requires --return-by or --probe-returns");
@@ -706,11 +715,18 @@ public:
           throw std::runtime_error("cannot create save directory " + directory.string() + ": " + error.message());
       }
     }
+    if(options_.checkpoint_seconds && (options_.return_plan == ReturnPlan::Fixed || options_.save_mode != SaveMode::Pause))
+      throw std::runtime_error("--checkpoint-seconds requires adaptive search with --save pause");
     geometry_ = Geometry::parse(options_.geometry);
     rule_ = RuleTable::parse(options_.rule);
     geometry_.validate_edges(options_.left_edge, options_.right_edge);
-    if(options_.terminal_search())
+    if(options_.terminal_search()) {
       initialize_terminal_search();
+      if(loading) {
+        return_cut_ = saved_return_cut_;
+        probe_cut_ = saved_probe_cut_;
+      }
+    }
     geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
     build_pair_transition_table();
     rule_.release_partial_lookup();
@@ -779,6 +795,7 @@ public:
     if(options_.worker_count != 1) {
       std::cout << "indexed relation walks: " << options_.worker_count << " workers\n";
     }
+    next_checkpoint_ = Clock::now() + std::chrono::seconds(options_.checkpoint_seconds);
     running_ = true;
     print_stats("init", 0.0);
     monitor_memory_cap();
@@ -810,6 +827,8 @@ public:
     if(checkpoint_interrupt_requested()) {
       return finish_interrupted();
     }
+    if(options_.return_by && height_ >= return_height_)
+      return finish(0, "bounded");
     if(memory_cap_reached_ && !options_.partition_constraint.has_value()) {
       std::cout << "soft memory cap reached at checkpointable row " << height_ << ": peak RSS " << integer_format(memory_cap_observed_)
                 << "iB >= " << integer_format(options_.max_rss_bytes) << "iB\n";
@@ -824,7 +843,11 @@ public:
       if(checkpoint_interrupt_requested()) {
         return finish_interrupted();
       }
-      if(options_.return_plan != ReturnPlan::Fixed) {
+      if(options_.checkpoint_seconds && !options_.partition_constraint && Clock::now() >= next_checkpoint_) {
+        save_checkpoint();
+        next_checkpoint_ = Clock::now() + std::chrono::seconds(options_.checkpoint_seconds);
+      }
+      if(!options_.partition_constraint && options_.return_plan != ReturnPlan::Fixed) {
         std::uint64_t edges = 0;
         for(const auto& gate : pair_gates_)
           edges += gate.size();
@@ -841,7 +864,8 @@ public:
            options_.return_by && !options_.probe_returns && !options_.terminal_rows)
           consider_early_join();
       }
-      if(height_ >= std::min(return_cut_, probe_cut_)) {
+      // A partition owns a range of leaves only after the first ordinary sweep.
+      if(!options_.partition_constraint && height_ >= std::min(return_cut_, probe_cut_)) {
         if(auto result = try_terminal())
           return *result;
       }
@@ -923,6 +947,10 @@ public:
         return finish(0, "halt");
       }
 
+      if(options_.return_by && height_ >= return_height_) {
+        report_row();
+        return finish(0, "bounded");
+      }
       if(options_.row_limit.has_value() && completed_rows >= *options_.row_limit) {
         std::cout << "partition materialization stopped after completed row " << height_ << '\n';
         if(!partial_emitted)
@@ -966,6 +994,10 @@ private:
   std::size_t return_height_ = no_cut, return_cut_ = no_cut, probe_cut_ = no_cut;
   bool use_row_cycle_ = false;
   std::size_t deepest_prefix_ = 0;
+  std::size_t saved_return_cut_ = no_cut, saved_probe_cut_ = no_cut;
+  std::chrono::steady_clock::time_point next_checkpoint_{};
+  std::vector<std::vector<std::uint64_t>> row_jobs_;
+  std::uint64_t row_choices_ = 0, row_kept_ = 0;
   ReturnSchedule schedule_;
   std::size_t confirmed_through_ = 0;
   void select_return_plan(std::size_t width);
@@ -982,6 +1014,15 @@ private:
     expanded_uniform_tail_ = true;
     phase("support and filter sweeps");
     const bool supported = prune_supported();
+    if(options_.partition_constraint && options_.return_plan != ReturnPlan::Fixed) {
+      // A forced partition step can cross a scheduled cut. Keep
+      // optional probes aligned and respect the phase history limit.
+      const auto next_tile = height_ + geometry_.subtile_count - geometry_.subtile_position(height_);
+      if(probe_cut_ < height_ && !geometry_.complete_tile(height_))
+        probe_cut_ = next_tile;
+      if(return_cut_ < height_ && geometry_.history_window(geometry_.subtile_position(height_)) > 32)
+        return_cut_ = next_tile;
+    }
     options_.partition_constraint.reset();
     expanded_uniform_tail_ = false;
     return supported;
