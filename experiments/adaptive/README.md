@@ -89,6 +89,30 @@ that failed there. Early measurements used chronological order.
 The units differ between engines. Compare wall time and RSS across
 engines, and use the counters to explain work within an engine.
 
+## Diagonal and glide searches
+
+The [lattice matrix](lattice.csv) uses the same N and W conventions.
+`diagonal=1` selects the diagonal geometry. The open cases ask for
+exhaustion or a witness at any length. The bounded cases include
+a pair of adjacent bounds for a diagonal odd glide, two orthogonal
+ships with genuine glide symmetry, and shallow cases where slices win.
+
+```bash
+python3 -B tests/lattice_rows.py "$bin" --full
+taskset -c 0-15 python3 -B "$e/measure.py" "$d/lattice" --matrix "$e/lattice.csv" \
+  --cases all --binary "$bin" --modes rows,slices,auto --repeat 3 --threads 16 \
+  --memory 2GiB --address-gib 8 --timeout 25
+python3 -B "$e/report.py" --root "$d" lattice --counters choices,phase_trials,kept
+```
+
+`phase_trials` counts nonempty assignments of a whole physical phase
+in short searches. These assignments exclude ghosts and count any
+shared axis once. A search using this shortcut can have zero row
+choices. The harness replays emitted phases in physical coordinates,
+checks each glide after half a period and records the least period.
+The C++ regression test also checks the row mapping, individual
+transfers and whether known ships survive at every cut.
+
 ## Repeat a series
 
 ```bash

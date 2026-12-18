@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 
 binary = Path(sys.argv[1]).resolve()
@@ -17,12 +18,14 @@ def read(path):
     return json.loads(Path(path).read_text())
 
 
-def run(*args, code=0, interrupt=None):
+def run(*args, code=0, interrupt=None, delay=0):
     with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
         try:
             if interrupt:
                 for line in proc.stdout:
                     if interrupt in line:
+                        if delay:
+                            time.sleep(delay)
                         proc.send_signal(signal.SIGINT)
                         break
             output, _ = proc.communicate(timeout=60)
@@ -63,6 +66,35 @@ def rows():
     assert max(s["deepest_prefix"] for s in done) == 355
 
 
+def lattice():
+    # Pause in the rolling search after the initial work has split.
+    # The current prefix may end at either member of a glide pair.
+    for geom, edge, width, bound in [("c8d", "gse", 6, 80), ("2c8", "gso", 8, None)]:
+        args = [binary, "llsss", "--adaptive-returns=rows", "--symmetry", edge,
+                f"{geom}-f2b", f"@bg({width})"]
+        if bound:
+            args += ["--return-by", str(bound)]
+        run(*args, "--threads", "2", "--save", "pause", "--status-output", "pause.json", "--search-name", geom,
+            interrupt="row cycles:", delay=.04, code=130)
+        first = read("pause.json")
+        assert first["reason"] == "interrupted" and first["partition_units"] > 1, first
+        run(binary, "partition", "--materialize", "--parts", "2", "--output", geom,
+            "--load", first["checkpoint"], "--", "--status-output", "{name}.json")
+        done = [first]
+        for i in (1, 2):
+            part = read(f"{geom}-{i}.json")
+            run(binary, "llsss", "--load", part["checkpoint"], "--threads", "3", "--status-output", "part.json")
+            result = read("part.json")
+            assert result["return_engine"] == "rows" and result.get("return_by_w_position") == bound
+            assert result["reason"] == ("bounded" if bound else "exhausted")
+            done.append(result)
+        run(*args, "--threads", "4", "--status-output", "base.json")
+        base = read("base.json")
+        for field in ("choices", "kept"):
+            assert sum(s[field] for s in done) == base[field]
+        assert max(s["deepest_prefix"] for s in done) == base["deepest_prefix"]
+
+
 def slices():
     # Interrupt inside a speculative join. Its frontier must still be
     # intact, with no negative proof until every column has been joined.
@@ -87,7 +119,7 @@ def slices():
     for w, outcome in [(23, "bounded"), (24, "completion")]:
         path = Path(f"glider{w}")
         run(*manager, "start", path, "--binary", binary, "--max-memory", "1", "--",
-            "--adaptive-returns", "--return-by", str(w), "c4d-f2b", "@bg(6)", code=75)
+            "--adaptive-returns=slices", "--return-by", str(w), "c4d-f2b", "@bg(6)", code=75)
         run(*manager, "resume", path, "--max-memory", "none")
         assert read(path / "state.json")["outcome"] == outcome
         assert bool((path / "results.rle").read_text().strip()) == (outcome == "completion")
@@ -97,4 +129,5 @@ if os.name == "posix":
     with tempfile.TemporaryDirectory() as work:
         os.chdir(work)
         rows()
+        lattice()
         slices()

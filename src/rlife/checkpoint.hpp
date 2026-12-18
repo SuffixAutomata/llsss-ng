@@ -699,6 +699,8 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
   if(use_row_cycle_)
     output << ",\n  \"deepest_prefix\": " << deepest_prefix_ << ",\n  \"choices\": " << row_choices_
            << ",\n  \"kept\": " << row_kept_;
+  if(row_phase_trials_)
+    output << ",\n  \"phase_trials\": " << row_phase_trials_;
   if(confirmed_through_)
     output << ",\n  \"no_return_through_w_position\": " << confirmed_through_;
   if(options_.terminal_search())

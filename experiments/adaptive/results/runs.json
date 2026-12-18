@@ -443,6 +443,34 @@
     },
     "start_utc": "2026-12-18T01:48:11.589910+00:00"
   },
+  "lattice": {
+    "address_gib": 8,
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "last_start_utc": "2026-12-18T12:20:13.336449+00:00",
+    "sha256": {
+      "auto": "095ff608ebf0afb3ea8441386fc4919349dca3e972d4a9d3f384e5300b1a9eb2",
+      "rows": "095ff608ebf0afb3ea8441386fc4919349dca3e972d4a9d3f384e5300b1a9eb2",
+      "slices": "095ff608ebf0afb3ea8441386fc4919349dca3e972d4a9d3f384e5300b1a9eb2"
+    },
+    "start_utc": "2026-12-18T12:18:20.282225+00:00"
+  },
   "open": {
     "address_gib": 28,
     "cpu_affinity": [

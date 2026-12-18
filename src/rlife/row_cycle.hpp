@@ -194,7 +194,11 @@ private:
           neighbor = x & 1U;
         return (x << 2) | (neighbor << 1);
       };
-      const int first = !right && edge == EdgeMode::Background ? -1 : 0;
+      // A glide stores its companion's edge neighbor in bit zero.
+      // It is an input only. The phase-pair constraint supplies the
+      // corresponding bit on every output row.
+      const int first = right ? 0 : edge == EdgeMode::Background ? -1 :
+                                   (edge == EdgeMode::GlideOdd || edge == EdgeMode::GlideEven);
       const int stop = static_cast<int>(width) + (right || single);
       for(unsigned a = 0; a < m; ++a) {
         for(unsigned b = 0; b < m; ++b) {

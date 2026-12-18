@@ -59,6 +59,24 @@ odd symmetry and D = 17.
 Use an integer N. Rounding up admits wider ships. Glides require even P
 and even K, except diagonal `gse`, which requires even P and odd K.
 
+The automatic setting can use rolling rows for diagonal motion and both
+kinds of glide. To require that engine, use `--adaptive-returns=rows`.
+This example finds the Life glider at its first return, W = 24.
+
+```sh
+./rlife llsss --adaptive-returns=rows --threads 4 --rule B3/S23 --symmetry gse \
+  --return-by 24 --partial-output glider.rle c4d-f2b '@bg(5)'
+```
+
+For [diagonal and glide rows](ADAPTIVE_SEARCH.md#diagonal-and-glide-rows)
+use `0 < K < P <= 8`, a background right edge and up to 12 encoded
+bits per row. Count active positions in the widest stored row and add
+one neighbor bit for glides. Keep `--adaptive-returns` for automatic
+fallback on wider strips. Use `--adaptive-returns=slices` to require slices.
+
+A return can have extra symmetry or a shorter period. For example,
+an odd mirror-symmetric c/4 ship also satisfies 2c/8 odd glide.
+
 ## Search options
 
 Add flags before `"$speed"` for a direct `./rlife llsss` run.

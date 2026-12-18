@@ -42,15 +42,17 @@ def options(mode, query):
 
 def witness(path, case, status):
     k, p = int(case["k"]), int(case["p"])
+    diagonal = case.get("diagonal") == "1"
     board = path.with_suffix(".rle").read_text()
-    params = board, case["rule"], k, p, int(case["width"]), case["edge"], False, status["height"]
+    params = board, case["rule"], k, p, int(case["width"]), case["edge"], diagonal, status["height"]
     phases = recover(*params)
-    if case["rule"] == three_eighths.RULE and (k, p) == (3, 8):
+    if not diagonal and case["rule"] == three_eighths.RULE and (k, p) == (3, 8):
         three_eighths.verify(phases)
     else:
         verify(*params)
     for d in range(gcd(p, k), 1, -1):
-        if k % d == 0 and p % d == 0 and phases[p // d] == {(x, y - k // d) for x, y in phases[0]}:
+        dx = k // d if diagonal else 0
+        if k % d == 0 and p % d == 0 and phases[p // d] == {(x - dx, y - k // d) for x, y in phases[0]}:
             return p // d
     return p
 
@@ -58,12 +60,13 @@ def witness(path, case, status):
 def run(args, case, mode, trial, executable, digest):
     path = args.output / f"{case['id']}_{mode}_{trial}"
     goal = case["by"]
+    lattice = "d" if case.get("diagonal") == "1" else ""
     cmd = [executable, "llsss", "--threads", str(args.threads), "--phase-timings",
            "--max-memory", args.memory, "--save", "none", "--partials", "none",
            "--status-output", str(path.with_suffix(".json")),
            "--partial-output", str(path.with_suffix(".rle")), "--filters", "bcaf",
            "--rule", case["rule"], "--left-edge", case["edge"], "--right-edge", "bg",
-           *options(mode, goal), f"{case['k']}c{case['p']}-f2b", f"@bg({case['width']})"]
+           *options(mode, goal), f"{case['k']}c{case['p']}{lattice}-f2b", f"@bg({case['width']})"]
     if goal:
         cmd.extend(["--return-by", goal])
     if args.progress:
@@ -133,7 +136,8 @@ def run(args, case, mode, trial, executable, digest):
                 second=total(r"^Terminal contexts .* avoided (\d+) depth 2"),
                 parents=total(r"^Terminal trace .* parents (\d+)"),
                 saved=total(r"^Terminal trace .* saved (\d+)"),
-                reordered=counts.get("reordered", ""))
+                reordered=counts.get("reordered", ""),
+                **({"phase_trials": counts.get("phase_trials", "")} if "diagonal" in case else {}))
 
 
 def main():
@@ -161,7 +165,7 @@ def main():
     signal.signal(signal.SIGALRM, alarm)
     with args.matrix.open() as file:
         matrix = {case["id"]: case for case in csv.DictReader(file)}
-    cases = [matrix[x] for x in args.cases.split(",")]
+    cases = list(matrix.values()) if args.cases == "all" else [matrix[x] for x in args.cases.split(",")]
     modes = args.modes.split(",")
     bins = {}
     for mode in modes:

@@ -8,7 +8,7 @@ target_compile_features(rlife_indexed_executor PRIVATE cxx_std_20)
 target_compile_options(rlife_indexed_executor PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(rlife_indexed_executor PRIVATE OpenMP::OpenMP_CXX)
 
-add_executable(rlife src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp)
+add_executable(rlife src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp src/rlife/lattice_cycle.cpp)
 target_include_directories(rlife PRIVATE src)
 target_compile_features(rlife PRIVATE cxx_std_20)
 target_compile_options(rlife PRIVATE -Wall -Wextra -Wpedantic)
@@ -45,6 +45,18 @@ if(BUILD_TESTING)
     target_compile_options(boundary_regression PRIVATE ${RLIFE_NATIVE_FLAG})
   endif()
   add_test(NAME boundary_regression COMMAND boundary_regression)
+  add_executable(lattice_regression tests/lattice_regression.cpp)
+  target_include_directories(lattice_regression PRIVATE src)
+  target_compile_features(lattice_regression PRIVATE cxx_std_20)
+  target_compile_options(lattice_regression PRIVATE -Wall -Wextra -Wpedantic)
+  if(RLIFE_NATIVE_FLAG)
+    target_compile_options(lattice_regression PRIVATE ${RLIFE_NATIVE_FLAG})
+  endif()
+  add_test(NAME lattice_regression COMMAND lattice_regression)
+  add_test(
+    NAME lattice_rows
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/lattice_rows.py $<TARGET_FILE:rlife>
+  )
   add_test(
     NAME boundary_search
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/boundary_search.py $<TARGET_FILE:rlife>
@@ -63,5 +75,6 @@ if(BUILD_TESTING)
   )
   set_tests_properties(search_regression_full PROPERTIES TIMEOUT 300 LABELS "full;regression")
   set_tests_properties(search_smoke PROPERTIES TIMEOUT 60 LABELS "smoke;regression")
-  set_tests_properties(structural_regression boundary_regression boundary_search adaptive_checkpoint PROPERTIES TIMEOUT 120 LABELS "regression")
+  set_tests_properties(structural_regression boundary_regression lattice_regression lattice_rows boundary_search adaptive_checkpoint
+                       PROPERTIES TIMEOUT 120 LABELS "regression")
 endif()

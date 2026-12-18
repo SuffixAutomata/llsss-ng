@@ -8,13 +8,14 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <type_traits>
 
 namespace rlife::llsss::rows {
 
 struct alignas(64) Counts {
   std::size_t deepest = 0;
   std::uint64_t jobs = 0, choices = 0, kept = 0, loops = 0, joins = 0, deferred = 0;
-  std::uint64_t reordered = 0;
+  std::uint64_t reordered = 0, phase_trials = 0;
   std::uint64_t skipped = 0, samples = 0, replays = 0;
   std::uint64_t stopped_rss = 0;
   void add(const Counts& other) {
@@ -23,6 +24,7 @@ struct alignas(64) Counts {
     choices += other.choices;
     kept += other.kept;
     reordered += other.reordered;
+    phase_trials += other.phase_trials;
     loops += other.loops;
     joins += other.joins;
     deferred += other.deferred;
@@ -32,6 +34,10 @@ struct alignas(64) Counts {
     stopped_rss = std::max(stopped_rss, other.stopped_rss);
   }
 };
+
+struct LatticeOrder;
+std::vector<Row> search_lattice(const Options& options, const LatticeOrder& order, const RuleTable& rule, std::size_t end,
+                                Counts& counts, std::vector<std::vector<Word>>* queue, const std::function<void(const Counts&)>& checkpoint);
 
 // How much chronological expansion does an attempt to close the strip
 // actually save? Time occasional trials on the same subtree. If a trial
@@ -127,7 +133,12 @@ public:
 
 // Only the live DFS path and donated subtrees need to be stored. Remainders
 // at the root of a donated subtree are disjoint from the donor's work.
-template <class Cycle> class Search {
+template <class Cycle, class Layout = Order> class Search {
+  static constexpr bool classic = std::is_same_v<Layout, Order>;
+  struct NoSeeds {
+    NoSeeds(const Layout&, std::size_t) {}
+  };
+
   struct Frame {
     typename Cycle::State state;
     int zeros;
@@ -141,11 +152,21 @@ template <class Cycle> class Search {
     Row later = 0;
   };
 
-  const Order& order_;
+  const Layout& order_;
   const Options& options_;
   const Cycle cycle_;
-  const SeedPlans plans_;
+  const std::conditional_t<classic, SeedPlans, NoSeeds> plans_;
   const int p_, workers_;
+  // A diagonal separator spans four physical rows and can be cut
+  // only at equal parity. Orthogonal separators span two rows.
+  int stride() const {
+    if constexpr(classic)
+      return p_;
+    else
+      return order_.stride;
+  }
+  // The caller already knows h is a multiple of p.
+  bool same_parity(std::size_t h) const { return classic || h % stride() == 0; }
   const std::size_t end_; // first forced blank, or SIZE_MAX
   std::vector<Row> mirror_;
 
@@ -170,11 +191,25 @@ template <class Cycle> class Search {
   std::chrono::steady_clock::time_point deadline_;
   const unsigned values_;
   static constexpr bool projected = requires(typename Cycle::State s) { s.position; };
+  static constexpr Word format = classic ? projected : 2;
 
   Packed pack(const Job& job) const {
-    Packed out{Cycle::words, projected, static_cast<Word>(job.offset + 1), job.later,
+    Packed out{Cycle::words, format, static_cast<Word>(job.offset + 1), job.later,
                static_cast<Word>(job.zeros), job.prefix.size()};
-    out.insert(out.end(), job.prefix.begin(), job.prefix.end());
+    if constexpr(classic) {
+      out.insert(out.end(), job.prefix.begin(), job.prefix.end());
+    } else {
+      // A deep branch can leave thousands of prefixes at a pause.
+      // Format 2 stores whole row codes packed into each 64-bit word.
+      const auto per = 64U / order_.bits;
+      out.reserve(out.size() + (job.prefix.size() + per - 1) / per + p_ * Cycle::words);
+      for(std::size_t i = 0; i < job.prefix.size(); i += per) {
+        Word group = 0;
+        for(unsigned j = 0; j < per && i + j < job.prefix.size(); ++j)
+          group |= Word{job.prefix[i + j]} << (j * order_.bits);
+        out.push_back(group);
+      }
+    }
     for(int i = 0; i < p_; ++i) {
       if constexpr(projected) {
         const auto& list = job.data[i];
@@ -183,11 +218,13 @@ template <class Cycle> class Search {
       } else {
         for(auto v : job.data.ring[i].bits)
           out.push_back(v);
-        out.push_back(job.data.incoming[i].size());
-        for(const auto& pair : job.data.incoming[i]) {
-          out.push_back(pair.row);
-          for(auto v : pair.below.bits)
-            out.push_back(v);
+        if constexpr(classic) {
+          out.push_back(job.data.incoming[i].size());
+          for(const auto& pair : job.data.incoming[i]) {
+            out.push_back(pair.row);
+            for(auto v : pair.below.bits)
+              out.push_back(v);
+          }
         }
       }
     }
@@ -210,18 +247,33 @@ template <class Cycle> class Search {
       return static_cast<Row>(value);
     };
     Job job{};
-    check(read() == Cycle::words && read() == projected);
+    check(read() == Cycle::words && read() == format);
     const auto order = read();
     check(order <= 3 && (projected || order == 1 || order == 3));
     job.offset = static_cast<int>(order) - 1;
     job.later = row();
     const auto zeros = read(), h = read();
-    check(zeros < 2U * p_ && h >= 2U * p_ && h < end_ && h <= in.size() - pos);
+    check(zeros < 2U * stride() && h >= 2U * stride() && h < end_);
     check(job.offset != -1 || h % p_ != 0);
     job.zeros = static_cast<int>(zeros);
-    job.prefix.resize(h);
-    for(auto& v : job.prefix)
-      v = row();
+    if constexpr(classic) {
+      check(h <= in.size() - pos);
+      job.prefix.resize(h);
+      for(auto& v : job.prefix)
+        v = row();
+    } else {
+      const auto per = 64U / order_.bits;
+      check(1 + (h - 1) / per + p_ * Cycle::words == in.size() - pos);
+      job.prefix.resize(h);
+      for(std::size_t i = 0; i < h; i += per) {
+        auto group = read();
+        for(unsigned j = 0; j < per && i + j < h; ++j) {
+          job.prefix[i + j] = group & (values_ - 1);
+          group >>= order_.bits;
+        }
+        check(!group);
+      }
+    }
     for(int i = 0; i < p_; ++i) {
       if constexpr(projected) {
         const auto n = read();
@@ -232,13 +284,24 @@ template <class Cycle> class Search {
       } else {
         for(auto& v : job.data.ring[i].bits)
           v = read();
-        const auto n = read();
-        check(n <= values_);
-        job.data.incoming[i].resize(n);
-        for(auto& pair : job.data.incoming[i]) {
-          pair.row = row();
-          for(auto& v : pair.below.bits)
-            v = read();
+        if constexpr(classic) {
+          const auto n = read();
+          check(n <= values_);
+          job.data.incoming[i].resize(n);
+          for(auto& pair : job.data.incoming[i]) {
+            pair.row = row();
+            for(auto& v : pair.below.bits)
+              v = read();
+          }
+        } else {
+          const auto j = (i + p_ - h % p_) % p_;
+          const auto side = order_.side(h + j);
+          unsigned limit = 1U << (order_.live_bits[side] + order_.paired);
+          for(auto word : job.data.ring[i].bits) {
+            if(limit < 64)
+              check(!(word >> limit));
+            limit = limit < 64 ? 0 : limit - 64;
+          }
         }
       }
     }
@@ -319,18 +382,18 @@ template <class Cycle> class Search {
       }
     }
 
-    // Test at complete periods only. Deleting a repeated 2p-row
+    // Test at aligned cuts only. Deleting a repeated two-stride
     // separator preserves every crossing equation, the first active
     // tile, and any upper bound on length. Hash matches alone never cut.
-    bool enter(std::size_t h, int p) {
+    bool enter(std::size_t h, int stride) {
       std::uint64_t hash = 0;
-      const auto* start = path.data() + h - 2 * p;
-      for(int i = 0; i < 2 * p; ++i)
+      const auto* start = path.data() + h - 2 * stride;
+      for(int i = 0; i < 2 * stride; ++i)
         hash = (hash ^ start[i]) * 0x9e3779b97f4a7c15ULL;
       const auto key = hash >> 55;
       auto& head = heads[key];
       for(auto k = head; k; k = frames[k].previous)
-        if(std::equal(start, start + 2 * p, path.data() + k - 2 * p))
+        if(std::equal(start, start + 2 * stride, path.data() + k - 2 * stride))
           return false;
       frames[h].bucket = key;
       frames[h].previous = head;
@@ -376,12 +439,12 @@ template <class Cycle> class Search {
     auto& frames = stack.frames;
     std::copy(job.prefix.begin(), job.prefix.end(), path.begin());
     stack.heads.fill(0);
-    for(std::size_t h = 3 * p_; h <= initial; h += p_)
-      if(!stack.enter(h, p_))
+    for(std::size_t h = 3 * stride(); h <= initial; h += stride())
+      if(!stack.enter(h, stride()))
         throw std::logic_error("job contains a redundant separator");
     cycle_.load(frames[initial].state, job.data);
     frames[initial].zeros = job.zeros;
-    if(job.offset == 2)
+    if(!classic || job.offset == 2)
       cycle_.prioritize(frames[initial].state, initial % p_, initial, end_ - initial, job.zeros);
     else if constexpr(projected) {
       frames[initial].state.offset = job.offset;
@@ -401,21 +464,28 @@ template <class Cycle> class Search {
       if(x == invalid) {
         if(h == initial)
           return;
-        if(!root)
+        if(!root && same_parity(h))
           stack.leave(h);
         schedule.leave(h);
         --h;
         continue;
       }
-      if(!x && h + 1 == static_cast<std::size_t>(2 * p_ + order_.tile) && here.zeros + 1 == order_.tile)
+      if(!x && h + 1 == static_cast<std::size_t>(2 * stride() + order_.tile) && here.zeros + 1 == order_.tile)
         continue;
       // With two background edges, whole-strip reflection preserves
       // the rule, the first activity and the return condition. Choose
       // one orientation at the first asymmetric row in the first p
       // rows. A tied prefix may continue in either orientation.
-      if(h < static_cast<unsigned>(3 * p_) && !mirror_.empty() && mirror_[x] < x &&
+      if(classic && h < static_cast<unsigned>(3 * p_) && !mirror_.empty() && mirror_[x] < x &&
          std::all_of(path.begin() + 2 * p_, path.begin() + h, [&](Row v) { return v == mirror_[v]; }))
         continue;
+      if constexpr(!classic) {
+        if(h < static_cast<unsigned>(3 * stride())) {
+          path[h] = x;
+          if(!order_.canonical(path.data() + 2 * stride(), h + 1 - 2 * stride()))
+            continue;
+        }
+      }
       if((++counts.choices & 16383) == 1) {
         const auto peak = options_.max_rss_bytes ? getMaxRSS() : 0;
         if(pausing_ || checkpoint_interrupt_requested() || (peak && peak >= options_.max_rss_bytes) ||
@@ -482,13 +552,35 @@ template <class Cycle> class Search {
         child.zeros = path[h] ? 0 : (x ? 1 : here.zeros + 2);
       else
         child.zeros = x ? 0 : here.zeros + 1;
-      if(child.zeros == 2 * p_) {
+      if(child.zeros == 2 * stride()) {
         stop(path.data(), h + 1);
         return;
       }
 
       const auto free = end_ - (h + 1);
-      if(free < static_cast<unsigned>(SeedPlans::layers * p_) && h + 1 >= static_cast<unsigned>(2 * p_ + order_.tile) &&
+      if constexpr(!classic) {
+        // The lattice cycle verifies the complete forced blank tail
+        // on the last free choice.
+        if(free == 0) {
+          stop(path.data(), h + 1);
+          return;
+        }
+        if(free < static_cast<unsigned>(2 * p_) && h + 1 >= static_cast<unsigned>(2 * stride() + order_.tile)) {
+          std::array<Row, 2 * Layout::max_period> tail;
+          const auto outcome = cycle_.finish(path.data() + h + 1, h + 1, free, child.state, tail.data());
+          if(outcome == Answer::Yes) {
+            stack.ensure(end_);
+            std::copy_n(tail.data(), free, path.data() + h + 1);
+            stop(path.data(), end_);
+            return;
+          }
+          if(outcome == Answer::No) {
+            ++counts.joins;
+            continue;
+          }
+          ++counts.deferred;
+        }
+      } else if(free < static_cast<unsigned>(SeedPlans::layers * p_) && h + 1 >= static_cast<unsigned>(2 * p_ + order_.tile) &&
          schedule.try_join(static_cast<unsigned>(free), p_, counts)) {
         const auto& domains = cycle_.domains(child.state);
         Ending<Cycle> end(order_, cycle_.table, domains, (root + 1) % p_, static_cast<int>(free), 96, plans_);
@@ -508,7 +600,7 @@ template <class Cycle> class Search {
         }
       }
 
-      if(root + 1 == p_ && !stack.enter(h + 1, p_)) {
+      if(root + 1 == p_ && same_parity(h + 1) && !stack.enter(h + 1, stride())) {
         schedule.leave(h + 1);
         ++counts.loops;
         continue;
@@ -534,12 +626,46 @@ template <class Cycle> class Search {
     }
   }
 
+  // A short bounded lattice can be decided by trying one complete
+  // physical phase. Disjoint batches share the read-only transfer
+  // tables. Assignment zero is the permanently empty background.
+  bool try_phase(Counts& counts) {
+    const auto free = end_ - 2 * stride();
+    const auto plan = order_.seed(free);
+    if(!plan)
+      return false;
+    counts.deepest = 2 * stride();
+    const unsigned size = 1U << plan->cells;
+    constexpr unsigned batch = 4096;
+    if(workers_ == 1 || size <= batch) {
+      cycle_.initial_ending(free, plan->offset, 1, size, solution_, counts.phase_trials);
+    } else {
+      auto run = [&](unsigned task, std::size_t worker) {
+        if(stop_.load(std::memory_order_relaxed))
+          return;
+        std::vector<Row> path;
+        cycle_.initial_ending(free, plan->offset, std::max(1U, task * batch), (task + 1) * batch,
+                              path, counts_[worker].phase_trials);
+        if(!path.empty())
+          stop(path.data(), path.size());
+      };
+      const auto tasks = size / batch;
+      execute_indexed_tasks(tasks, std::min<int>(workers_, tasks), &run,
+                            [](void* ctx, std::size_t task, std::size_t worker) {
+                              (*static_cast<decltype(run)*>(ctx))(task, worker);
+                            });
+      for(const auto& c : counts_)
+        counts.phase_trials += c.phase_trials;
+    }
+    return true;
+  }
+
 public:
-  Search(const Options& options, const Order& order, const RuleTable& rule, unsigned bits, std::size_t end)
+  Search(const Options& options, const Layout& order, const RuleTable& rule, unsigned bits, std::size_t end)
     : order_(order), options_(options), cycle_(order, rule, options.left_edge, bits, options.return_by != 0),
       plans_(order, end), p_(order.p),
       workers_(options.worker_count), end_(end), counts_(workers_), values_(1U << bits) {
-    if(options.left_edge == EdgeMode::Background) {
+    if(classic && options.left_edge == EdgeMode::Background) {
       mirror_.resize(1U << bits);
       for(unsigned x = 1; x < mirror_.size(); ++x)
         mirror_[x] = (mirror_[x >> 1] >> 1) | ((x & 1U) << (bits - 1));
@@ -552,9 +678,12 @@ public:
     reported_choices_ = last_choices_ = counts.choices;
     reported_deepest_ = counts.deepest;
     if(!queued()) {
+      if constexpr(!classic)
+        if(try_phase(counts))
+          return std::move(solution_);
       Job first{};
-      first.prefix.resize(2 * p_);
-      if(!cycle_.begin(first.prefix.data() + 2 * p_, first.data, end_ - 2 * p_))
+      first.prefix.resize(2 * stride());
+      if(!cycle_.begin(first.prefix.data() + 2 * stride(), first.data, end_ - 2 * stride()))
         return {};
       pending_.push_back(std::move(first));
       if constexpr(requires { cycle_.restore(pending_); })

@@ -44,9 +44,16 @@ class GeometryAcceptance {
   template <unsigned> friend class PhaseProduct;
 
 public:
-  void build(const Geometry& geometry, const RuleTable& rule, EdgeMode left_edge, EdgeMode right_edge) {
+  // A row search keeps the initial, all-zero slice paths for checkpoint
+  // compatibility. None of their cells has a full history yet. Delay
+  // compiling the slice projections until a witness needs verification.
+  void prepare_initial_window(const Geometry& geometry) {
     short_window_ = geometry.short_window();
     subtile_count_ = static_cast<std::size_t>(geometry.subtile_count);
+  }
+
+  void build(const Geometry& geometry, const RuleTable& rule, EdgeMode left_edge, EdgeMode right_edge) {
+    prepare_initial_window(geometry);
     for(auto& mode : boundary_acceptance_) {
       for(auto& side : mode) {
         side.clear();
@@ -203,15 +210,14 @@ public:
     if(mode == EdgeMode::Background) {
       return {raw_label == 0, raw_label};
     }
+    if(row < short_window_) {
+      return {true, raw_label};
+    }
     const auto mode_index = edge_index(mode);
     const auto side_index = side == Side::Left ? 0U : 1U;
     if(!boundary_built_[mode_index][side_index]) {
       throw std::logic_error("requested edge acceptance table was not built");
     }
-    if(row < short_window_) {
-      return {true, raw_label};
-    }
-
     std::uint8_t accepted = 0b1111U;
     const auto phase = row % subtile_count_;
     for(const auto& projection : boundary_acceptance_[mode_index][side_index].at(phase)) {

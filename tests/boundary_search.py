@@ -261,7 +261,23 @@ def terminal():
     require(data["reason"] == "completion" and "Terminal work " in log, data)
     require(0 < data["no_return_through_w_position"] < data["w_position"], data)
     data, _ = bounded("B3/S23", "c4d-f2b", 6, "bg", 24, None, options=("--adaptive-returns",))
-    require(data["return_engine"] == "slices" and data["reason"] == "completion", data)
+    require(data["return_engine"] == "rows" and data["reason"] == "completion", data)
+    for rule, geom, width, edge, goal, engine in [
+        ("B3/S23", "c8d-f2b", 5, "gse", None, "rows"),
+        ("B3/S23", "2c8-f2b", 7, "gso", None, "rows"),
+        ("B3578/S24678", "c6d-f2b", 7, "gse", 37, "slices"),
+        ("B3/S23", "c5d-f2b", 12, "bg", 27, "rows"),
+        ("B3/S23", "c5d-f2b", 17, "bg", 20, "slices"),
+    ]:
+        data, _ = bounded(rule, geom, width, edge, goal, None, options=("--adaptive-returns",))
+        require(data["return_engine"] == engine and data["reason"] in ("bounded", "exhausted"), data)
+
+    for geom, width, edge in [("c4d", 17, "bg"), ("2c6", 14, "gso"), ("c4d", 15, "gse"),
+                              ("c9d", 6, "bg"), ("c4d", 6, "gso"), ("2c6d", 6, "gse")]:
+        cmd = [binary, "llsss", "--adaptive-returns=rows", "--return-by", "16",
+               "--symmetry", edge, f"{geom}-f2b", f"@bg({width})"]
+        result = subprocess.run(cmd, capture_output=True, cwd=root, timeout=10)
+        require(result.returncode == 2, cmd)
 
     for args in [["--return-by", "0"], ["--terminal-rows", "3"], ["--return-by", "15", "--terminal-rows", "13"],
                  ["--adaptive-returns=rows", "--probe-returns", "1"],

@@ -15,8 +15,10 @@ def read_results(root):
     paths = sorted(root.glob("*.csv")) + sorted(root.glob("*/results.csv"))
     if not paths:
         raise ValueError(f"no result sets in {root}")
-    with (HERE / "cases.csv").open() as stream:
-        cases = {r["id"]: r for r in csv.DictReader(stream)}
+    cases = {}
+    for name in ("cases.csv", "lattice.csv"):
+        with (HERE / name).open() as stream:
+            cases.update({r["id"]: r for r in csv.DictReader(stream)})
     for path in paths:
         series = path.parent.name if path.name == "results.csv" else path.stem
         with path.open() as stream:
@@ -30,11 +32,17 @@ def read_results(root):
 def fits(smaller, larger):
     if any(smaller[k] != larger[k] for k in ("rule", "k", "p")):
         return False
+    if smaller.get("diagonal", "0") != larger.get("diagonal", "0"):
+        return False
     if smaller["edge"] == larger["edge"]:
         return int(smaller["width"]) <= int(larger["width"])
     if larger["edge"] == "bg":
         w = int(smaller["width"])
-        actual = 2 * (w - 2) - 1 if smaller["edge"] == "odd" else 2 * (w - 3)
+        odd = smaller["edge"] in ("odd", "gso")
+        if smaller.get("diagonal") == "1":
+            actual = 4 * (w - 2) - 3 if odd else 4 * (w - 3)
+            return actual <= 2 * (int(larger["width"]) - 4)
+        actual = 2 * (w - 2) - 1 if odd else 2 * (w - 3)
         return actual <= int(larger["width"]) - 4
     return False
 
@@ -78,7 +86,7 @@ def summarize(rows, counters):
         result = ", ".join(f"{v} {k}" if len(reasons) > 1 else k for k, v in sorted(reasons.items()))
 
         def mid(field, digits):
-            values = [float(row[field]) for row in items if row[field] != ""]
+            values = [float(row[field]) for row in items if row.get(field)]
             return f"{median(values):,.{digits}f}" if len(values) == len(items) else "—"
 
         seconds = "—" if reasons.keys() & INCOMPLETE else mid("seconds", 4)

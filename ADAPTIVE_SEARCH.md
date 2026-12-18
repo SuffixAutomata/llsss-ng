@@ -81,7 +81,11 @@ readable for ordinary searches.
   plus the current choice if it has already been taken. Donated choices
   belong to their receiving job. The snapshot includes each prefix, the
   remaining phase domains, conditional pairs, trailing zeros and any
-  out-of-order row awaiting its predecessor. A timing replay of a branch
+  out-of-order row awaiting its predecessor. Diagonal and glide jobs
+  use the same queue with a separate payload tag. Each 64-bit word
+  of the prefix holds as many complete row codes as fit. The phase domains
+  and chronological prefix suffice to recover parity and the pending
+  glide constraint, even at a cut between partners. A timing replay of a branch
   already proved empty can be discarded. Lookup tables, repeated-window
   indexes and timing estimates can be rebuilt. Workers can resume in a
   different order. The manager reduces concurrency first, then splits the
@@ -458,17 +462,172 @@ samples, with a small margin to avoid toggling. Back off the sampling
 rate as the estimates mature. Times change search order and work counts.
 Every negative still follows from exact tests.
 
+### Diagonal and glide rows
+
+The same DFS now handles diagonal motion (`bg`, `odd`, `gso`, `gse`)
+and orthogonal glides (`gso`, `gse`). It requires a background right
+edge and `0 < k < p <= 8`. The [width table](README.md#width-and-symmetry)
+gives the solver width N. The largest row domain is indexed by at most
+12 bits, including the neighbor copied from a glide partner.
+
+| Motion | Left edge | Active bits per stored row | Bits indexing the domain |
+|---|---|---|---|
+| Orthogonal | `gso` | N−2 | N−1 |
+| Orthogonal | `gse` | N−3 | N−2 |
+| Diagonal | `bg` | N−4 | N−4 |
+| Diagonal | `odd` | N−2 or N−3 | N−2 |
+| Diagonal | `gso` | N−2 or N−3 | N−1 |
+| Diagonal | `gse` | N−3 | N−2 |
+
+**Order.** Write q = y orthogonally or q = x+y diagonally, and let
+a be 1 or 2 respectively. Use the scaled longitudinal coordinate
+`w = p*q + a*k*t`. A W tile contains `a*gcd(k,p)` flattened rows.
+Set `d = gcd(a*k,p)` and `r = floor(t/(p/d))` for `0 <= t < p`.
+Assign each physical row the index
+
+    i = w + rank(t)
+    rank(t) = r                                      without glide
+    rank(t) = (2*r mod d) + [r >= d/2]              with glide
+
+The d rows at equal w occupy consecutive indices. Diagonally, a tile
+can contain two such groups. Adding one to q always adds p to i.
+A step in time adds `delta = a*k + rank((t+1) mod p) − rank(t)`,
+strictly between zero and ap, including the period wrap. The p slots
+modulo p form one time cycle.
+
+On a diagonal, `u = x−y` and q have equal parity. A row therefore uses
+every second u and the offset changes each time i advances by p.
+A glide pairs t and t+p/2 at the same w. The rank puts them next to
+each other. A low bit in each row supplies the neighbor reflected in
+from its mate. Require each low bit to equal the corresponding real
+bit in the other row. For a glide through cells, on rows containing
+the axis also require equality of the axis bits. This gives at most
+eight possible boundary assignments, independent of width. It permits
+an asymmetric pattern in an individual phase. The mirror is required
+after half a period. As elsewhere, a solution can have a subperiod.
+
+For example, the following search finds a diagonal odd glide at
+W = 19. Reducing the bound to 18 gives a negative answer.
+
+```sh
+./rlife llsss --adaptive-returns=rows --rule B2ce3ai/S1ce2an3a4a \
+  --symmetry gso --return-by 19 --partial-output glide.rle 2c6d-f2b '@bg(4)'
+```
+
+One orientation has live cells (2,3), (3,2), (4,1) and (4,4) at t = 0.
+The cell (3,2) lies on the axis u = 1. After three generations the
+map is `(x,y) → (y,x−2)`. Simple translation by (−1,−1) would give
+a different set. Applying the glide twice translates by (−2,−2).
+
+**Transfers.** The orthogonal glide uses the ordinary three-row table,
+with the low bit acting as an input only. A deterministic link can be
+checked by finding preimages of its target rows when that set is
+smaller. Diagonal inputs at a center are arranged as follows.
+
+                   A
+                 B   B
+               C   C   C
+                 D   D
+                   X
+
+A through X are successive q rows. For fixed A through D, only X[i]
+can affect output bit i. Thus the entire row function has the form
+
+    F(A,B,C,D,X) = base XOR (change AND X).
+
+`base` is the result with X dead. A set bit of `change` marks a cell
+whose output flips with its last input. The inverse for a fixed output
+is empty if a constant bit disagrees. Otherwise the varying bits are
+fixed by the desired output, with the other input bits free. The same
+calculation gives all possible outputs for unknown X. Exterior births
+invalidate a transfer. A small table evaluates three adjacent centers
+together for any supported isotropic rule. Through five encoded bits
+the solver tabulates the entire function for each parity and A through D.
+The two tables together take at most 8 MiB.
+
+For an unknown row X at offset j in the next p rows, put
+`r = j + delta`. On a diagonal the first three successive outputs
+are at offsets r−2p, r−p and r. The first nonnegative one is the
+outgoing time link to another domain Y.
+
+| Range | Known outputs to enforce | Link to Y |
+|---|---|---|
+| r ≥ 2p | None | `F(A,B,C,D,X)` |
+| p ≤ r < 2p | `F(A,B,C,D,X)` | `F(B,C,D,X,U)` for some U |
+| r < p | `F(A,B,C,D,X)`, `F(B,C,D,X,U)` | `F(C,D,X,U,V)` for the same U and some V |
+
+Here U and V lie one and two q rows below X. At a finite bound force
+X, U or V to zero when its offset falls beyond the free region.
+Remove values lacking support on either side of a link and propagate
+changes through the phase cycle and glide partners. On advancing the
+cut, update the two time links touching the new domain and match the
+mate of any just-chosen row. The exact last-input equation always
+points behind the cut when the row is chosen. Every completion supplies
+all these supports. Giving distinct links independent existential
+witnesses can retain extra candidates, but cannot reject a completion.
+
+**Sharing the lower row.** For diagonals with up to six encoded bits,
+strengthen the middle case of the table when U is free. If Y has
+offset `l = r−p`, the row Z just below Y has offset r. Their equations
+both use U.
+
+    Y = F(B,C,D,X,U)
+    Z = F(C,D,X,U,V)
+
+When `l + delta(Y) − p < 0`, an output in the next generation is
+already known. Invert its equation to restrict Z for a given Y.
+Invert the first equation above to restrict U, then check whether any
+of those U values generates an allowed Z in the second equation.
+Each actual ship uses the same U in both places. Independent choices
+here would keep many more prefixes, especially on narrow open strips.
+
+**Endings.** For a short bounded search, look for a physical phase
+with at most 20 independent cells in at most four q rows. Try every
+nonempty assignment of the smallest such phase, sharing batches of
+4,096 between workers. `phase_trials` counts assignments tried here.
+This can settle a search with zero explicit row choices. Closer to
+the end of a longer search, try a phase with at most one missing row
+if at most 16 candidate assignments remain. Glides use two half-strips
+together, counting their common axis only once. Each assignment fixes
+the other phases by forward evolution. Check the known prefix, the
+blank tail, the return to the seed and first-tile activity. Zero live
+cells in an entire phase cannot generate a ship in a stable background.
+Larger candidate sets fall back to the ordinary row choices. A final
+choice at the bound checks all equations through the full blank window.
+The original quotient geometry verifies every returned board.
+
+**Automatic selection.** For these geometries the current heuristic
+uses rows on open searches through 6 encoded bits diagonally or 9
+orthogonally. Bounded diagonal searches use rows through 4 bits
+(5 for odd glides), or through 6 bits when the total flattened
+height exceeds 13p. A phase eligible for the initial enumeration
+also selects rows on a diagonal. For bounded orthogonal glides the
+corresponding limits are 7 bits, or
+9 bits with at least 8p total rows or a small initial phase. Slice
+controls request slices. These are performance thresholds. Either
+engine can be faster on a given rule and bound.
+
 ### Why the open row search terminates
 
-With two background edges, compare the first p rows after the initial
-window with their horizontal reflections. At the first difference keep
-the orientation with the smaller row value. The Hensel rules supported
+In the ordinary orthogonal case with two background edges, compare
+the first p rows after the initial window with their horizontal
+reflections. At the first difference keep the orientation with the
+smaller row value. The Hensel rules supported
 here are invariant under reflection, as are both boundary conditions
 and the return bound. A tied prefix keeps both orientations. A job
 receiving a prefix can make the very same comparison.
 
-After the first active tile, compare whole 2p-row windows on the current
-path at multiples of p. Equal windows at equal phase permit deleting
+For diagonal or glide rows, shifts of time by m*p/d and q by
+−m*a*k/d preserve w. On diagonals an odd shift of q needs a change
+in the parity of u. Allow it only with two background edges, where
+reversing the bits across the full strip maps u to 2N−1−u. These
+operations preserve every equation and boundary. Compare complete
+groups at equal w through the first ap rows after the initial window.
+At least one lexicographically maximal representative survives.
+
+Compare whole 2p-row windows at multiples of p orthogonally and
+whole 4p-row windows at multiples of 2p diagonally. Begin after the
+prefix used to select orientation. Equal windows at equal phase permit deleting
 the intervening segment. All equations crossing the splice see the
 same inputs. The shortened path retains the first activity and fits
 any upper bound. A shortest witness therefore never needs such a loop.
@@ -499,6 +658,50 @@ memory is process high-water RSS. The launcher contributes a floor of
 about 28 MiB. Preliminary runs that overlapped other searches are
 excluded. [Run metadata](experiments/adaptive/results/runs.json)
 records executable digests, affinity and address limits.
+
+### Diagonal and glide measurements
+
+The [lattice matrix](experiments/adaptive/lattice.csv) compares forced
+rows, forced slices and automatic selection on 16 cases. These are
+[median seconds](experiments/adaptive/results/lattice.csv) over three
+runs each, using 16 workers on CPUs 0–15, a 2 GiB soft cap and a
+25-second timeout. All 144 runs reached a decision. The engines
+agreed on every case. The harness checked every positive by evolving
+the emitted phases in physical coordinates.
+
+The examples below use Life except l10, which uses B3578/S24678.
+N includes padding. A blank W means the search exhausted at all
+lengths. The bounded cases shown ruled out a return through W.
+
+| ID | Motion | Edge | N | W | Rows | Slices | Auto chose |
+|---|---|---|---:|---:|---:|---:|---|
+| l1 | c/7 diagonal | bg | 7 |  | 0.0058 | 0.5320 | rows |
+| l2 | c/8 diagonal | bg | 7 |  | 0.0138 | 4.7922 | rows |
+| l3 | c/6 diagonal | odd | 6 |  | 0.0067 | 0.4843 | rows |
+| l4 | c/6 diagonal | gse | 7 |  | 0.4140 | 10.6107 | rows |
+| l5 | 2c/8 | gso | 7 |  | 0.0103 | 1.8240 | rows |
+| l6 | 2c/8 | gse | 8 |  | 0.0375 | 11.0301 | rows |
+| l7 | 2c/8 diagonal | gso | 6 | 23 | 0.0213 | 0.9525 | rows |
+| l9 | c/5 diagonal | bg | 12 | 27 | 0.0042 | 0.0813 | rows |
+| l10 | c/6 diagonal | gse | 7 | 37 | 0.6253 | 0.1304 | slices |
+| l11 | c/8 diagonal | gse | 7 | 48 | 2.4689 | 0.1358 | slices |
+| l12 | 2c/8 | gse | 10 | 31 | 0.7325 | 0.1537 | slices |
+| l16 | c/7 diagonal | bg | 9 | 45 | 0.0271 | 0.3978 | rows |
+
+On l6 the median peak RSS was 30.7 MiB for rows and
+303.2 MiB for slices. The launcher imposed a floor of about 31 MiB.
+In l7, l9 and l16 the row solver tried 524,287, 65,535 and 1,048,575
+nonempty assignments of a single phase respectively. In l10–l12
+the slice join benefited from the short distance to the blank end.
+Automatic selection chose the faster median engine in all 16 cases.
+These workloads informed the thresholds. Other rules and bounds
+can have a different crossover.
+
+The remaining four cases found ships. Increasing l7 to W = 24 (l8)
+admits a Life solution of period four at the requested 2c/8 diagonal
+glide. In l13 and l14, the 2c/6 orthogonal ships require the mirror
+at the half-period. The Life glider in l15 satisfies c/4 diagonal
+even glide at W = 24.
 
 ### Life at 3c/8, with no bound on length
 

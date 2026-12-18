@@ -381,6 +381,8 @@ Fixed-width spaceship search using rolling rows or two-column slice trees.
   --probe-returns N          try an early completion every N W tiles from @bg
   --adaptive-returns         adapt the search for one ship, optionally with --return-by
                              use =rows or =slices to select the algorithm
+                             diagonal and glide rows allow 0 < k < p <= 8,
+                             a background right edge and up to 12 encoded bits
                              implies bcaf, no partials. Use --save pause for resume
   --checkpoint-seconds N     refresh an adaptive checkpoint every N seconds
   --terminal-rows N          cap free rows in the final join (0..3p, adaptive slices up to 4p)
@@ -727,9 +729,13 @@ public:
         probe_cut_ = saved_probe_cut_;
       }
     }
-    geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
+    if(use_row_cycle_) {
+      geometry_acceptance_.prepare_initial_window(geometry_);
+    } else {
+      geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
+      rule_.release_partial_lookup();
+    }
     build_pair_transition_table();
-    rule_.release_partial_lookup();
     if(loading) {
       validate_loaded_state();
       validate_partition_constraint();
@@ -997,7 +1003,7 @@ private:
   std::size_t saved_return_cut_ = no_cut, saved_probe_cut_ = no_cut;
   std::chrono::steady_clock::time_point next_checkpoint_{};
   std::vector<std::vector<std::uint64_t>> row_jobs_;
-  std::uint64_t row_choices_ = 0, row_kept_ = 0;
+  std::uint64_t row_choices_ = 0, row_kept_ = 0, row_phase_trials_ = 0;
   ReturnSchedule schedule_;
   std::size_t confirmed_through_ = 0;
   void select_return_plan(std::size_t width);

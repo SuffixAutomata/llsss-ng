@@ -49,5 +49,15 @@ def verify(text, rule, k, p, width, left, diagonal, h):
         want = phases[t + 1] if t + 1 < p else {(x - (k if diagonal else 0), y - k) for x, y in phases[0]}
         if next_cells != want:
             raise ValueError((rule, k, p, width, h, t, next_cells ^ want))
+        if left in ("gso", "gse") and t < p // 2:
+            if diagonal:
+                # u=x-y maps to axis-u, and q=x+y decreases by k.
+                axis = 2 if left == "gso" else 3
+                partner = {(y + (axis - k) // 2, x - (axis + k) // 2) for x, y in cells}
+            else:
+                axis = 0 if left == "gso" else 1
+                partner = {(axis - x, y - k // 2) for x, y in cells}
+            if partner != phases[t + p // 2]:
+                raise ValueError(("glide", rule, k, p, width, h, t))
     return [len(x) for x in phases]
 
