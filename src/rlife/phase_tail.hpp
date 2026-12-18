@@ -6,6 +6,7 @@
 #include <bit>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 #include <vector>
 
 namespace rlife::llsss {
@@ -13,27 +14,114 @@ namespace rlife::llsss {
 // Work from the right across a bounded, zero-terminated strip. A, B, C
 // denote three consecutive columns. For fixed B,C the complete equations
 // centered at B constrain disjoint sets of A bits, one set for each
-// physical time t modulo p. Store their Cartesian product in one word.
-// Each byte represents up to eight assignments to up to three bits.
+// physical time t modulo p. Each byte represents up to eight assignments
+// to up to three bits. At earlier cuts use a 16-bit set per phase, with
+// a 16 x 16 transfer matrix. Keep the small, single-word case separate
+// since it is also used in the original fixed schedule.
 //
 // A partial geometry projection is only a necessary test. We use the full
 // CA equations here, including those formed during the trailing zero rows.
 // The ordinary geometry checks run again on the recovered complete board.
-class PhaseTail {
+struct PhaseLimit {};
+template <unsigned Bits> class PhaseProduct {
+  static_assert(Bits == 3 || Bits == 4);
+  static constexpr unsigned alphabet = 1U << Bits;
+  static constexpr bool wide = Bits == 4;
+  using Values = std::conditional_t<wide, std::uint16_t, std::uint8_t>;
 public:
   using Word = std::uint64_t;
-  using Links = std::array<Word, 8>;
-  static constexpr Word zero_column = 0x0101010101010101ULL;
+  using Product = std::conditional_t<wide, std::array<Values, 8>, Word>;
+  using Link = std::conditional_t<wide, std::array<Values, alphabet>, Word>;
+  using Links = std::array<Link, 8>;
+  static constexpr Product zero_column = [] {
+    if constexpr(wide)
+      return Product{1, 1, 1, 1, 1, 1, 1, 1};
+    else
+      return Word{0x0101010101010101ULL};
+  }();
+
+  static unsigned values(const Product& domain, unsigned t) {
+    if constexpr(wide)
+      return domain[t];
+    else
+      return (domain >> (8 * t)) & 255U;
+  }
 
   // A limit requests a later cut or a return to the chronological solver.
-  struct Limit {};
+  using Limit = PhaseLimit;
 
   struct Prefix {
     std::array<unsigned, 8> abc{};
     std::array<unsigned, 8> ab{};
+    // One selector per time phase in the incoming old column.
+    std::uint32_t signature = 0;
   };
 
 private:
+  static bool empty(const Link& link) {
+    if constexpr(wide) {
+      unsigned any = 0;
+      for(auto x : link)
+        any |= x;
+      return !any;
+    } else {
+      return !link;
+    }
+  }
+  static void merge(Link& a, const Link& b) {
+    if constexpr(wide) {
+      for(unsigned i = 0; i < alphabet; ++i)
+        a[i] |= b[i];
+    } else {
+      a |= b;
+    }
+  }
+  static unsigned successors(const Link& link, unsigned value) {
+    if constexpr(wide)
+      return link[value];
+    else
+      return (link >> (8 * value)) & 255U;
+  }
+
+  // Filter several candidate links by the same pair of phase sets.
+  // The small matrix can be tested one word at a time. For the wide
+  // matrix, visit just the admissible source rows. The cycle walk also
+  // applies the phase sets, so a supported matrix can be merged as is.
+  struct Selection {
+    Word rows, cols;
+    Selection(unsigned from, unsigned to) {
+      if constexpr(wide) {
+        rows = from;
+        cols = to;
+      } else {
+#if defined(__BMI2__)
+        rows = _pdep_u64(from, zero_column) * 255;
+#else
+        rows = 0;
+        for(auto v = from; v; v &= v - 1)
+          rows |= Word{255} << (8 * std::countr_zero(v));
+#endif
+        cols = to * zero_column;
+      }
+    }
+
+    bool add(Link& dst, const Link& candidate) const {
+      if constexpr(wide) {
+        unsigned enabled = 0;
+        for(auto v = rows; v; v &= v - 1)
+          enabled |= candidate[std::countr_zero(v)];
+        if(!(enabled & cols))
+          return false;
+        merge(dst, candidate);
+        return true;
+      } else {
+        const Word allowed = candidate & rows & cols;
+        dst |= allowed;
+        return allowed != 0;
+      }
+    }
+  };
+
   struct Input {
     unsigned column;
     int row; // relative to the cut
@@ -45,13 +133,13 @@ private:
     unsigned old_a = 0, free = 0;
     Word old_bc = 0, new_bc = 0; // B in the low half, C in the high half
     unsigned a_count = 0, bc_count = 0, old_count = 0;
-    std::array<unsigned, 8> pack{};
+    std::array<unsigned, alphabet> pack{};
     std::vector<Equation> equations;
     // permits[old A,B,C and new B,C] gives all choices for A[t].
-    // support[old A,B,C and new C] gives an 8x8 matrix for B[t], B[t+1]
+    // support[old A,B,C and new C] gives the matrix for B[t], B[t+1]
     // after existentially eliminating A[t].
-    std::vector<std::uint8_t> permits;
-    std::vector<Word> support;
+    std::vector<Values> permits;
+    std::vector<Link> support;
   };
 
   unsigned period_, lookback_, rows_;
@@ -128,7 +216,7 @@ private:
 
     // Index a row of the table by old A, old BC, new BC. Append the
     // choice of new A for the truth-table evaluation. Bit 31 is zero.
-    f.permits.resize(1U << fixed, static_cast<std::uint8_t>((1U << limit) - 1));
+    f.permits.resize(1U << fixed, static_cast<Values>((1U << limit) - 1));
     for(auto& eq : f.equations) {
       unsigned reads = 0;
       for(auto& v : eq) {
@@ -149,7 +237,7 @@ private:
         if(v.index < fixed)
           reads |= 1U << v.index;
       }
-      std::array<std::uint8_t, 1024> table{};
+      std::array<Values, 1024> table{};
       for(unsigned x = 0; x < (1U << std::popcount(reads)); ++x) {
         const auto input = scatter(x, reads);
         for(unsigned a = 0; a < limit; ++a) {
@@ -178,7 +266,10 @@ private:
       for(unsigned t = missing;; t = (t - 1) & missing) {
         const auto u = extract(present | t, f.free);
         const auto v = extract(present | t, next.free);
-        link |= Word{1} << (8 * u + v);
+        if constexpr(wide)
+          link[u] |= 1U << v;
+        else
+          link |= Word{1} << (8 * u + v);
         if(!t)
           break;
       }
@@ -269,14 +360,14 @@ private:
   }
 
 public:
-  PhaseTail(const GeometryAcceptance& ca, const Geometry& geom, const RuleTable& rule, std::size_t h, unsigned rows)
+  PhaseProduct(const GeometryAcceptance& ca, const Geometry& geom, const RuleTable& rule, std::size_t h, unsigned rows)
       : period_(geom.period), lookback_(geom.history_window(geom.subtile_position(h))), rows_(rows) {
-    if(period_ < 2 || period_ > 8 || rows_ > 3 * period_ || lookback_ > 32 || h < geom.long_window())
+    if(period_ < 2 || period_ > 8 || rows_ > Bits * period_ || lookback_ > 32 || h < geom.long_window())
       throw Limit{};
     for(unsigned j = 0; j < rows_; ++j)
       factors_[time(geom, h + j)].free |= 1U << j;
     for(unsigned j = 0; j < period_; ++j)
-      if(std::popcount(factors_[j].free) > 3)
+      if(std::popcount(factors_[j].free) > static_cast<int>(Bits))
         throw Limit{};
     for(unsigned j = 0; j < rows_ + geom.short_window(); ++j) {
       const auto& eq = full_equation(ca, geom.subtile_position(h + j));
@@ -297,7 +388,7 @@ public:
 
   // Triple bytes put A in bit 0, B in bit 1, and C in bit 2. Chronological
   // column words put the oldest row in the least significant bit.
-  [[nodiscard]] Prefix prefix(const std::uint8_t* end) const {
+  template <bool Filter = false> [[nodiscard]] Prefix prefix(const std::uint8_t* end) const {
     unsigned a = 0, b = 0, c = 0;
     const auto* bytes = end - lookback_;
     unsigned j = 0;
@@ -322,6 +413,8 @@ public:
     for(unsigned t = 0; t < period_; ++t) {
       const auto& f = factors_[t];
       result.abc[t] = extract(a, f.old_a) | (extract((Word{c} << 32) | b, f.old_bc) << f.a_count);
+      if constexpr(Filter)
+        result.signature |= 1U << (4 * t + (extract(a, f.old_a) & 3U));
       result.ab[t] = extract((Word{b} << 32) | a, f.old_bc);
     }
     return result;
@@ -348,10 +441,14 @@ public:
 
   // Enumerate a cyclic join of p small relations, starting in the phase
   // with the fewest alternatives. The callback can stop at the first hit.
-  template <class Emit> bool cycle(Word domain, const Links& link, Emit emit) const {
-    unsigned first = 0, best = 9;
+  struct Unrestricted {
+    void operator()() const {}
+  };
+  template <class Emit, class Guard = Unrestricted>
+  bool cycle(const Product& domain, const Links& link, Emit emit, Guard guard = {}) const {
+    unsigned first = 0, best = alphabet + 1;
     for(unsigned t = 0; t < period_; ++t) {
-      const unsigned n = std::popcount(static_cast<unsigned>(domain >> (8 * t)) & 255U);
+      const unsigned n = std::popcount(values(domain, t));
       if(n < best) {
         first = t;
         best = n;
@@ -360,8 +457,9 @@ public:
     auto walk = [&](auto& self, unsigned t, unsigned choices, unsigned column, unsigned root) -> bool {
       const auto next = t + 1 == period_ ? 0 : t + 1;
       for(; choices; choices &= choices - 1) {
+        guard();
         const unsigned val = std::countr_zero(choices);
-        const unsigned available = (link[t] >> (8 * val)) & (domain >> (8 * next)) & 255U;
+        const unsigned available = successors(link[t], val) & values(domain, next);
         if(!available)
           continue;
         const auto x = column | factors_[t].pack[val];
@@ -374,38 +472,48 @@ public:
       }
       return false;
     };
-    return walk(walk, first, (domain >> (8 * first)) & 255U, 0, 0);
+    return walk(walk, first, values(domain, first), 0, 0);
   }
 
-  template <class Emit> bool enumerate(Word domain, Emit emit) const {
+  template <class Emit> bool enumerate(const Product& domain, Emit emit) const {
     Links any;
-    any.fill(~Word{0});
+    if constexpr(wide) {
+      for(auto& link : any)
+        link.fill(65535U);
+    } else {
+      any.fill(~Word{0});
+    }
     return cycle(domain, any, emit);
   }
 
   // A suffix supplies C exactly, B by phase sets. For each supported B,
   // compute a complete product for A. The optional lookahead only asks if
   // some D could work, leaving the product for A itself unchanged.
-  template <class History, class Emit>
-  void extend(const Prefix& old, Word choice_b, unsigned c, bool border, History histories, Emit emit) const {
+  template <bool Filter = false, class History, class Emit, class Guard = Unrestricted>
+  void extend(const Prefix& old, const Product& choice_b, unsigned c, bool border, History histories, Emit emit,
+              Guard guard = {}) const {
     Links link{};
     for(unsigned t = 0; t < period_; ++t) {
       const auto& f = factors_[t];
       const auto key = old.abc[t] | (extract(c, f.new_bc >> 32) << f.old_count);
       link[t] = f.support[key];
-      if(!link[t])
+      if(empty(link[t]))
         return;
     }
     cycle(choice_b, link, [&](unsigned b) {
-      Word choice_a = 0;
+      Product choice_a{};
       for(unsigned t = 0; t < period_; ++t) {
         const auto& f = factors_[t];
         const auto key = old.abc[t] | (extract((Word{c} << 32) | b, f.new_bc) << f.old_count);
         const auto bits = f.permits[key];
         if(!bits)
           return false;
-        choice_a |= Word{bits} << (8 * t);
+        if constexpr(wide)
+          choice_a[t] = bits;
+        else
+          choice_a |= Word{bits} << (8 * t);
       }
+      std::uint32_t compatible = 0;
       if(!border) {
         Links ahead{};
         const auto earlier = histories();
@@ -413,17 +521,38 @@ public:
           const auto& f = factors_[t];
           const auto key = old.ab[t] | (extract(b, f.new_bc >> 32) << f.bc_count);
           unsigned masks = (earlier >> (8 * t)) & ((1U << (1U << f.a_count)) - 1);
-          for(; masks; masks &= masks - 1)
-            ahead[t] |= f.support[(key << f.a_count) | std::countr_zero(masks)];
-          if(!ahead[t])
+          if constexpr(Filter) {
+            // An actual D,A,B continuation must support at least one
+            // allowed A[t] -> A[t+1] link at every phase. Cache the
+            // corresponding old D choices on the message. Projecting
+            // to two bits can only add choices. A later incoming edge
+            // still has to pass the full equations.
+            const auto next = t + 1 == period_ ? 0 : t + 1;
+            const Selection selected(values(choice_a, t), values(choice_a, next));
+            for(; masks; masks &= masks - 1) {
+              const auto d = std::countr_zero(masks);
+              const bool allowed = selected.add(ahead[t], f.support[(key << f.a_count) | d]);
+              compatible |= static_cast<unsigned>(allowed) << (4 * t + (d & 3));
+            }
+          } else {
+            for(; masks; masks &= masks - 1)
+              merge(ahead[t], f.support[(key << f.a_count) | std::countr_zero(masks)]);
+          }
+          if(empty(ahead[t]))
             return false;
         }
-        if(!cycle(choice_a, ahead, [](unsigned) { return true; }))
+        if(!cycle(choice_a, ahead, [](unsigned) { return true; }, guard))
           return false;
       }
-      return emit(choice_a, b);
-    });
+      if constexpr(Filter)
+        return emit(choice_a, b, compatible);
+      else
+        return emit(choice_a, b);
+    }, guard);
   }
 };
+
+using PhaseTail = PhaseProduct<3>;
+using WidePhaseTail = PhaseProduct<4>;
 
 } // namespace rlife::llsss

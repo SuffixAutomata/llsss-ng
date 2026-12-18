@@ -1,0 +1,5 @@
+id,rule,k,p,edge,width,by,mode,trial,threads,memory,timeout,engine,reason,seconds,peak_mib,through,hit_w,least_p,choices,kept,loops,deepest,row_joins,deferred,skipped,samples,replays,peak_arcs,attempts,limited,cuts,messages,peak_layer,visits,generated,reused,mask_rejects,tested,avoided,second,parents,saved,reordered
+d19,B3/S23,3,8,bg,15,,rows,1,16,7GiB,900.0,rows,exhausted,10.823974,71.41,,,,172458599,62595410,0,197,0,0,0,0,0,13,0,0,,0,0,0,0,0,0,0,0,0,0,0,4555
+d17,B3/S23,3,8,bg,16,,rows,1,16,7GiB,900.0,rows,exhausted,127.031158,138.51,,,,1904339603,560029448,0,250,0,0,0,0,0,14,0,0,,0,0,0,0,0,0,0,0,0,0,0,203529
+d3,B3/S23,3,8,odd,13,,rows,1,16,7GiB,900.0,rows,exhausted,73.050866,86.51,,,,1193189485,439331697,0,236,0,0,0,0,0,11,0,0,,0,0,0,0,0,0,0,0,0,0,0,100015
+d12,B3/S23,3,8,even,14,,rows,1,16,7GiB,900.0,rows,exhausted,82.850802,98.62,,,,1327545963,506613574,0,292,0,0,0,0,0,12,0,0,,0,0,0,0,0,0,0,0,0,0,0,64300

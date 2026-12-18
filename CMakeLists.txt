@@ -8,7 +8,7 @@ target_compile_features(rlife_indexed_executor PRIVATE cxx_std_20)
 target_compile_options(rlife_indexed_executor PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(rlife_indexed_executor PRIVATE OpenMP::OpenMP_CXX)
 
-add_executable(rlife src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp)
+add_executable(rlife src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp)
 target_include_directories(rlife PRIVATE src)
 target_compile_features(rlife PRIVATE cxx_std_20)
 target_compile_options(rlife PRIVATE -Wall -Wextra -Wpedantic)

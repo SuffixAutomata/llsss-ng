@@ -2,6 +2,60 @@
 
 This file is the durable handoff for the long-running solver optimization work.  Timings are wall-clock row times on the 20-logical-CPU i7-12700 host unless stated otherwise.  Preserve exact `cols` output when comparing implementations.
 
+## December 18, 2026 odd HighLife at 3c/7
+
+Physical width 27 exhausted at all lengths in **5,551.29 s** on 16
+workers (CPUs 0–15, GCC 16.2, native). The [32 completed parts](experiments/adaptive/profiles/high3c7_odd27.jsonl)
+cover the 190 possible nonzero first rows. The search tried
+317,611,421,399 choices, retained 95,763,210,274, and found no ship.
+Peak RSS was 127.42 MiB. The [longest partial](experiments/adaptive/profiles/high3c7_odd27.rle)
+reached 488 flattened rows including 14 initial blanks, or 70 rows
+in the seven-phase display. Times include every part's startup and
+exclude an interrupted attempt. Width here includes both reflected
+halves and the shared center column.
+
+At 14 or 15 free bits the two outer groups each leave 16 assignments
+to shared cells. Join them with a precomputed 16 × 16 bit matrix.
+At 15 bits two matrices distinguish the shared interior Y bit.
+Reject an empty right overlap early and restrict the inverse to
+possible right outputs before expanding the middle. Each of the
+native and portable builds passed 2,216,689,664 local HighLife
+comparisons against explicit enumeration. See the [algorithm and
+results](ADAPTIVE_SEARCH.md#odd-highlife-at-3c7) and the
+[standalone launcher](experiments/adaptive/README.md#running-and-monitoring-from-a-terminal).
+
+In [two passes over six complete width-27 parts](experiments/adaptive/profiles/high3c7_odd27_transfer.csv),
+the final executable averaged 43.76 s against 50.12 s with the
+earlier arithmetic. Throughput increased 14.5% with identical
+choices, survivors and depths. The full run above already used
+most of these changes. Its corresponding parts took 44.19 s.
+The launcher now saves unfinished branches every three minutes or
+on request. A forced pause and restart at width 23 matched all
+4,287,627,008 choices of the unsplit search.
+
+## December 17–18, 2026 adaptive ending experiment
+
+Use `--adaptive-returns` on a fresh background search for one witness.
+Add `--return-by W` to ask a finite question. This is an opt-in
+existence search. A run may change the intermediate frontiers, the
+search order and the first witness. Ordinary frontier and checkpoint
+comparisons below still use the original conventions.
+
+The [report](ADAPTIVE_SEARCH.md) gives the algorithms and completeness
+arguments. The [experiment directory](experiments/adaptive/README.md)
+contains the queries, control builds, recorded results and independent
+checks. The reference is `aef9f05`. I used 16 workers on logical CPUs
+0–15 of the i7-12700 and measured complete processes for these runs.
+
+The original fixed-spacing probes are useful controls. On narrow p7
+and p8 strips, the largest gains came from keeping support around the
+time cycle as the cut advances. In Life at 3c/8, testing whether two
+equations can use the same lower row, together with local trimming
+and occasional reordering, cut the unrestricted width-12 search from
+19.96 billion choices to 1.90 billion. It took 127 s after the change
+and 243 s before it. Both runs exhausted the strip. Width here counts
+physical columns across all phases, excluding fixed blank columns.
+
 ## December 15, 2026 boundary search experiment
 
 The new sweeps are opt-in. The original single-row path remains the default. See [the research report](BOUNDARY_SEARCH.md) for the first-witness solver, separate fresh searches, larger cases and the argument for exhaustiveness.

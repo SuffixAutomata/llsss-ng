@@ -1,0 +1,221 @@
+width 11 edge bg cutoff 512 threads 16
+table time 3.01043 s, first rows 926
+split into 39448 prefixes in 3.07014 s
+checked 1232 prefixes 3.58692 s
+checked 2464 prefixes 3.88965 s
+checked 3696 prefixes 4.60633 s
+checked 4928 prefixes 4.99339 s
+checked 6160 prefixes 5.12174 s
+checked 7392 prefixes 5.82964 s
+checked 8624 prefixes 6.08261 s
+checked 9856 prefixes 6.54991 s
+checked 11088 prefixes 8.1054 s
+checked 12320 prefixes 8.52538 s
+checked 13552 prefixes 9.99511 s
+checked 14784 prefixes 11.0617 s
+checked 16016 prefixes 11.2085 s
+checked 17248 prefixes 11.6496 s
+checked 18480 prefixes 14.6005 s
+checked 19712 prefixes 15.5155 s
+checked 20944 prefixes 16.2072 s
+checked 22176 prefixes 17.8968 s
+checked 23408 prefixes 19.6913 s
+checked 24640 prefixes 21.4973 s
+checked 25872 prefixes 21.7207 s
+checked 27104 prefixes 22.1562 s
+checked 28336 prefixes 22.4601 s
+checked 29568 prefixes 22.6323 s
+checked 30800 prefixes 23.3196 s
+checked 32032 prefixes 23.6137 s
+checked 33264 prefixes 23.7085 s
+checked 34496 prefixes 24.1244 s
+checked 35728 prefixes 24.7284 s
+checked 36960 prefixes 24.8798 s
+checked 38192 prefixes 25.0324 s
+checked 39424 prefixes 25.1062 s
+depth 17 choices 926 kept 59
+depth 18 choices 3116 kept 2771
+depth 19 choices 151751 kept 39448
+depth 20 choices 2179997 kept 503781
+depth 21 choices 27138208 kept 4437070
+depth 22 choices 15430536 kept 5481663
+depth 23 choices 53376239 kept 9888939
+depth 24 choices 79715608 kept 12455759
+depth 25 choices 74869001 kept 11439050
+depth 26 choices 81133127 kept 12423267
+depth 27 choices 35340275 kept 8036869
+depth 28 choices 39379068 kept 7845255
+depth 29 choices 40756720 kept 6674854
+depth 30 choices 25198539 kept 4882436
+depth 31 choices 21667470 kept 4776521
+depth 32 choices 15606139 kept 4343385
+depth 33 choices 12868125 kept 4329862
+depth 34 choices 16596690 kept 4089879
+depth 35 choices 15861422 kept 5475282
+depth 36 choices 18908630 kept 5760566
+depth 37 choices 22596786 kept 7335129
+depth 38 choices 37155755 kept 9491293
+depth 39 choices 43526140 kept 13168881
+depth 40 choices 48920799 kept 14570474
+depth 41 choices 58498201 kept 17647583
+depth 42 choices 65576240 kept 19475570
+depth 43 choices 95344017 kept 21068262
+depth 44 choices 94950623 kept 26028847
+depth 45 choices 92704455 kept 25764701
+depth 46 choices 85087462 kept 21154562
+depth 47 choices 91295872 kept 23286154
+depth 48 choices 75690730 kept 21235320
+depth 49 choices 63703367 kept 18895488
+depth 50 choices 60946142 kept 16970229
+depth 51 choices 45105165 kept 15355292
+depth 52 choices 51741901 kept 14827006
+depth 53 choices 46371749 kept 12125340
+depth 54 choices 34219741 kept 11385226
+depth 55 choices 34276703 kept 9848174
+depth 56 choices 29411883 kept 9070726
+depth 57 choices 27245359 kept 8853474
+depth 58 choices 25274016 kept 8328696
+depth 59 choices 32133608 kept 8579206
+depth 60 choices 33843548 kept 9468461
+depth 61 choices 31910692 kept 9661712
+depth 62 choices 37908500 kept 10459497
+depth 63 choices 39554821 kept 11940550
+depth 64 choices 42338217 kept 13304510
+depth 65 choices 54249051 kept 12645995
+depth 66 choices 49296578 kept 12888332
+depth 67 choices 43591745 kept 12632731
+depth 68 choices 40371126 kept 11859971
+depth 69 choices 41026574 kept 11637642
+depth 70 choices 44446405 kept 10688836
+depth 71 choices 34418491 kept 11172088
+depth 72 choices 41766390 kept 11717095
+depth 73 choices 37045334 kept 10783261
+depth 74 choices 50818773 kept 12609160
+depth 75 choices 43252015 kept 11526912
+depth 76 choices 45725095 kept 12331086
+depth 77 choices 43782351 kept 11938719
+depth 78 choices 33893472 kept 10744034
+depth 79 choices 42434603 kept 11131400
+depth 80 choices 36550769 kept 10665663
+depth 81 choices 30410636 kept 9640682
+depth 82 choices 30580132 kept 9137202
+depth 83 choices 29622138 kept 8646720
+depth 84 choices 28557140 kept 8504882
+depth 85 choices 25762724 kept 7848192
+depth 86 choices 26549285 kept 7455582
+depth 87 choices 22493530 kept 6662136
+depth 88 choices 22886929 kept 6413083
+depth 89 choices 18269947 kept 5931249
+depth 90 choices 17230863 kept 5581398
+depth 91 choices 17195586 kept 5189093
+depth 92 choices 17363525 kept 5336690
+depth 93 choices 18983465 kept 5687392
+depth 94 choices 16827294 kept 5290601
+depth 95 choices 14985295 kept 4892362
+depth 96 choices 12805928 kept 4218806
+depth 97 choices 12452260 kept 3855194
+depth 98 choices 11048914 kept 3574613
+depth 99 choices 9434501 kept 3164907
+depth 100 choices 11954445 kept 3460308
+depth 101 choices 10681740 kept 3105330
+depth 102 choices 10484568 kept 3213138
+depth 103 choices 11708190 kept 3359074
+depth 104 choices 7923636 kept 2799108
+depth 105 choices 10689098 kept 3110438
+depth 106 choices 9968060 kept 3151120
+depth 107 choices 8794510 kept 2653724
+depth 108 choices 10740728 kept 2648800
+depth 109 choices 7048710 kept 2399186
+depth 110 choices 7101914 kept 2199010
+depth 111 choices 7170744 kept 2063134
+depth 112 choices 6840822 kept 2082258
+depth 113 choices 6465284 kept 2045530
+depth 114 choices 6784354 kept 1850194
+depth 115 choices 5408574 kept 1709532
+depth 116 choices 4758442 kept 1439008
+depth 117 choices 6115444 kept 1431398
+depth 118 choices 3734392 kept 1181196
+depth 119 choices 3550570 kept 1143292
+depth 120 choices 4394030 kept 1209812
+depth 121 choices 3935202 kept 1196060
+depth 122 choices 3612754 kept 1090414
+depth 123 choices 3300886 kept 1060056
+depth 124 choices 3577010 kept 1198314
+depth 125 choices 3171472 kept 1049622
+depth 126 choices 3589510 kept 1157264
+depth 127 choices 3284408 kept 1143458
+depth 128 choices 3837120 kept 1141014
+depth 129 choices 3331678 kept 1178614
+depth 130 choices 3050228 kept 939298
+depth 131 choices 3573700 kept 1098048
+depth 132 choices 5105762 kept 1384028
+depth 133 choices 4653582 kept 1336522
+depth 134 choices 4879464 kept 1202592
+depth 135 choices 2769930 kept 925008
+depth 136 choices 2586850 kept 795048
+depth 137 choices 1991228 kept 594132
+depth 138 choices 1581680 kept 448818
+depth 139 choices 1224942 kept 458190
+depth 140 choices 1147498 kept 383438
+depth 141 choices 1076532 kept 389648
+depth 142 choices 955742 kept 330336
+depth 143 choices 798042 kept 275522
+depth 144 choices 778978 kept 255070
+depth 145 choices 598064 kept 233760
+depth 146 choices 875356 kept 278032
+depth 147 choices 833484 kept 238846
+depth 148 choices 659916 kept 216374
+depth 149 choices 565592 kept 201486
+depth 150 choices 603090 kept 172078
+depth 151 choices 513218 kept 173164
+depth 152 choices 395830 kept 129768
+depth 153 choices 418348 kept 121432
+depth 154 choices 319420 kept 98534
+depth 155 choices 243686 kept 78688
+depth 156 choices 216440 kept 65270
+depth 157 choices 185048 kept 55736
+depth 158 choices 138474 kept 48060
+depth 159 choices 141806 kept 41296
+depth 160 choices 83662 kept 35188
+depth 161 choices 102818 kept 30572
+depth 162 choices 77910 kept 23620
+depth 163 choices 86640 kept 29940
+depth 164 choices 72902 kept 27168
+depth 165 choices 87220 kept 26076
+depth 166 choices 51310 kept 16568
+depth 167 choices 58566 kept 15576
+depth 168 choices 33064 kept 12776
+depth 169 choices 37126 kept 13552
+depth 170 choices 24424 kept 11268
+depth 171 choices 34152 kept 10464
+depth 172 choices 19554 kept 7610
+depth 173 choices 21208 kept 6074
+depth 174 choices 10538 kept 4772
+depth 175 choices 10670 kept 4182
+depth 176 choices 12418 kept 2936
+depth 177 choices 5680 kept 2218
+depth 178 choices 6080 kept 2556
+depth 179 choices 3560 kept 1604
+depth 180 choices 3152 kept 848
+depth 181 choices 2300 kept 864
+depth 182 choices 3402 kept 618
+depth 183 choices 890 kept 208
+depth 184 choices 976 kept 150
+depth 185 choices 258 kept 140
+depth 186 choices 186 kept 98
+depth 187 choices 160 kept 82
+depth 188 choices 98 kept 58
+depth 189 choices 94 kept 50
+depth 190 choices 108 kept 72
+depth 191 choices 72 kept 64
+depth 192 choices 116 kept 40
+depth 193 choices 88 kept 38
+depth 194 choices 114 kept 14
+depth 195 choices 24 kept 8
+depth 196 choices 14 kept 12
+depth 197 choices 12 kept 8
+depth 198 choices 24 kept 12
+depth 199 choices 12 kept 6
+depth 200 choices 6 kept 2
+depth 201 choices 2 kept 0
+empty bg 11 choices 3327334778 kept 897916528 deepest 200 wall 83.6666 s

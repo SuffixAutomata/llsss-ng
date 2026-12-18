@@ -41,7 +41,7 @@ struct BoundaryStep {
 // nodes retain only their original raw two-column labels.
 class GeometryAcceptance {
   template <unsigned> friend class BoundaryRelation;
-  friend class PhaseTail;
+  template <unsigned> friend class PhaseProduct;
 
 public:
   void build(const Geometry& geometry, const RuleTable& rule, EdgeMode left_edge, EdgeMode right_edge) {

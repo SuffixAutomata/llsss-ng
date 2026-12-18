@@ -76,17 +76,15 @@ PY
 
 ## Compare builds
 
-The old program is the repository at `b3e98b4593cd6369c60c6929726664ce2cd22593`. The timings use separate native Make builds. Start with a new scratch directory or continue in the one above. Copy the current source files without carrying over old objects.
+The original comparison used two native Make builds. Pin both revisions because the control builder below matches source fragments from the boundary experiments. For measurements of the subsequent adaptive return search, see [the adaptive experiments](../adaptive/README.md).
 
 ```bash
-mkdir -p "$d/old" "$d/new/src/rlife"
+mkdir -p "$d/old" "$d/new"
 git archive b3e98b4593cd6369c60c6929726664ce2cd22593 Makefile src | tar -x -C "$d/old"
-cp Makefile "$d/new"
-cp src/main.cpp "$d/new/src"
-cp src/rlife/*.{cpp,hpp} "$d/new/src/rlife"
+git archive aef9f05b6a71babb14c03bfb50dbc99d621e3989 Makefile src | tar -x -C "$d/new"
 make -C "$d/old" -j4
 make -C "$d/new" -j4
-g++ -O3 -DNDEBUG -march=native -std=c++20 -Wall -Wextra -Wpedantic -Isrc/rlife \
+g++ -O3 -DNDEBUG -march=native -std=c++20 -Wall -Wextra -Wpedantic -I"$d/new/src/rlife" \
     "$e/width_graph.cpp" -o "$d/width_graph"
 python3 -B "$e/controls.py" "$d/new" "$d/controls"
 ```

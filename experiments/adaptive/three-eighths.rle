@@ -1,0 +1,3 @@
+#C 3c/8, odd reflection, period 8. Moves three cells upward.
+x = 3, y = 2, rule = B2e3ai4r5i/S2ace3ejnq4ij
+bo$3o!

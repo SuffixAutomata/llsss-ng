@@ -1,7 +1,9 @@
 #include "rlife/boundary_lookahead.hpp"
 #include "rlife/rolling_boundary.hpp"
 #include "rlife/phase_tail.hpp"
+#include "rlife/return_schedule.hpp"
 #include "rlife/return_strip.hpp"
+#include "rlife/row_support.hpp"
 
 #include <iostream>
 #include <random>
@@ -20,6 +22,46 @@ void check(bool match, const char* name) {
   if(!match)
     throw std::runtime_error(std::string("boundary regression mismatch in ") + name);
   ++comparisons;
+}
+
+void return_schedule_test() {
+  constexpr std::uint64_t gib = 1ULL << 30;
+  ReturnSchedule policy;
+  policy.initialize(7, 1);
+  check(policy.spacing() == 21 && policy.span() == 14, "initial probe");
+  policy.observe(1000000);
+  policy.observe(3000000);
+  check(!policy.move_to_ending(14 * gib, 2 * gib, 3) && policy.move_to_ending(14 * gib, 3 * gib, 3) == 3,
+        "advance cut under pressure");
+  check(!policy.reserve_probe(0, gib) && !policy.reserve_probe(4 * gib, gib / 2) &&
+        policy.reserve_probe(4 * gib, gib), "reserve before memory exhaustion");
+  check(policy.span(true) == 21 && policy.retry_span(21) == 17 && policy.retry_span(17) == 14 &&
+        !policy.retry_span(14), "retry at the same prefix");
+  policy.begin(4 * gib, gib, true);
+  check(!policy.reserve_probe(4 * gib, 2 * gib), "require new prefix work");
+  policy.layer(20000, 12000, 300);
+  policy.feedback(false);
+  check(policy.spacing() == 17 && policy.span() == 18, "cheap probe");
+  check(!policy.begin(gib, gib + 1, false).items, "no budget after cap");
+  policy.feedback(true);
+  check(policy.spacing() == 21 && policy.span() == 14, "limited probe");
+  policy.observe(1000000);
+  check(!policy.move_to_ending(14 * gib, 3 * gib, 3), "no early join on shrinking frontier");
+  policy.observe(24000000);
+  check(!policy.reserve_probe(4 * gib, gib) && policy.reserve_probe(4 * gib, 2 * gib),
+        "resume after a substantial expansion");
+  check(policy.move_to_ending(14 * gib, gib, 3) == 2 && policy.move_to_ending(14 * gib, gib, 1) == 1,
+        "split last block on steep growth");
+  check(!policy.move_to_ending(gib, gib / 32, 3), "ignore small early spikes");
+  ReturnSchedule split;
+  split.initialize(8, 4);
+  check(split.span(true) == 24 && split.retry_span(24) == 20 && split.retry_span(20) == 16 &&
+        !split.retry_span(16), "aligned retries");
+  for(int i = 0; i < 16; ++i) {
+    split.feedback(i < 8);
+    check(split.spacing() % 4 == 0 && split.span() % 4 == 0 && split.span() <= 24 && split.span() >= 8,
+          "aligned adaptive probes");
+  }
 }
 
 // Compare the compiled relation to *chronological* one-step geometry
@@ -263,6 +305,7 @@ template <unsigned K> void lookahead_test() {
 // Reconstruct the full physical equations from coordinates, independently
 // of the projections and the phase compiler. The last input is one step
 // below the center (one step down and right on the diagonal lattice).
+template <class Plan = PhaseTail>
 void phase_test(const std::string& geometry, const std::string& rule, unsigned rows, unsigned extra) {
   const auto g = Geometry::parse(geometry);
   const auto r = RuleTable::parse(rule);
@@ -272,7 +315,7 @@ void phase_test(const std::string& geometry, const std::string& rule, unsigned r
   const auto h = g.long_window() + extra;
   const auto end = h + rows + start;
   check(g.complete_tile(end), "terminal test ends between tiles");
-  PhaseTail plan(ca, g, r, h, rows);
+  Plan plan(ca, g, r, h, rows);
 
   using Input = std::pair<unsigned, unsigned>;
   std::map<Geometry::Coordinate, Input> locations;
@@ -306,7 +349,13 @@ void phase_test(const std::string& geometry, const std::string& rule, unsigned r
   // strips. Include vacuous, sparse and dense old histories.
   const auto limit = 1U << rows;
   const auto choices = rows > 6 ? 1U : limit;
-  const auto domain = rows > 6 ? PhaseTail::zero_column : ~std::uint64_t{0};
+  auto domain = Plan::zero_column;
+  if(rows <= 6) {
+    if constexpr(std::is_same_v<Plan, PhaseTail>)
+      domain = ~std::uint64_t{0};
+    else
+      domain.fill(65535U);
+  }
   for(unsigned iter = 0; iter < (rows > 6 ? 5U : 50U); ++iter) {
     for(auto j = start; j < h; ++j)
       history[j] = !iter ? 0 : random_word() & (iter % 2 ? 7 : random_word() & 7);
@@ -325,24 +374,81 @@ void phase_test(const std::string& geometry, const std::string& rule, unsigned r
       probed.insert(b);
       return false;
     });
+    std::map<unsigned, std::uint32_t> compatibility;
+    plan.template extend<true>(prefix, domain, c, false, [&] { return plan.history(cut); }, [&](auto, unsigned b, auto mask) {
+      check(probed.contains(b), "filtered product passed an impossible probe");
+      compatibility.emplace(b, mask);
+      return false;
+    });
+    check(compatibility.size() == probed.size(), "filtered probe disagrees with ordinary probe");
     for(unsigned b = 0; b < choices; ++b) {
       for(unsigned a = 0; a < limit; ++a) {
         for(unsigned j = 0; j < rows; ++j)
           history[h + j] = ((a >> j) & 1U) | (((b >> j) & 1U) << 1) | (((c >> j) & 1U) << 2);
         const auto supported = legal(h);
         check(joined.contains({a, b}) == supported, "phase product and physical equations");
-        if(!supported || probed.contains(b) || h + rows - start > 12)
+        if(!supported || h + rows - start > 12)
           continue;
         const auto saved = history;
         for(unsigned d = 0; d < (1U << (h + rows - start)); ++d) {
           for(auto j = start; j < h + rows; ++j)
             history[j] = ((saved[j] & 3U) << 1) | ((d >> (j - start)) & 1U);
-          check(!legal(start), "probe excluded an actual D column");
+          if(legal(start)) {
+            check(probed.contains(b), "probe excluded an actual D column");
+            check(!(plan.template prefix<true>(cut).signature & ~compatibility.at(b)), "old-D mask rejected a continuation");
+          }
         }
-        history = saved;
+        std::copy(saved.begin(), saved.end(), history.begin());
       }
     }
   }
+}
+
+// With zero old columns and B = C = 0, every single-phase factor
+// includes 0. Sweep the whole 16-letter alphabet at each physical time,
+// holding all the other phases at zero. This exercises even bit 31
+// without enumerating all 2^32 concrete A columns.
+void wide_phases(const std::string& geometry, unsigned extra, unsigned rows) {
+  const auto g = Geometry::parse(geometry);
+  const auto r = RuleTable::parse("B3/S23");
+  GeometryAcceptance ca;
+  ca.build(g, r, EdgeMode::Background, EdgeMode::Background);
+  const auto h = g.long_window() + extra;
+  const auto stop = h + rows + g.short_window();
+  check(g.complete_tile(stop), "incomplete wide test");
+  WidePhaseTail plan(ca, g, r, h, rows);
+  std::vector<std::uint8_t> history(stop);
+  const auto* cut = history.data() + h;
+  auto old = plan.prefix<true>(cut);
+  unsigned count = 0;
+  plan.extend<true>(old, WidePhaseTail::zero_column, 0, false, [&] { return plan.history(cut); },
+                    [&](auto domain, unsigned b, auto mask) {
+    ++count;
+    check(!b && !(old.signature & ~mask), "wide all-zero continuation");
+    for(int t = 0; t < g.period; ++t) {
+      std::vector<unsigned> offsets;
+      for(unsigned j = 0; j < rows; ++j) {
+        auto time = g.to_physical(g.cell(0, h + j)).t;
+        if((time % g.period + g.period) % g.period == t)
+          offsets.push_back(j);
+      }
+      check(offsets.size() <= 4, "too many bits in wide phase");
+      unsigned possible = 0;
+      for(unsigned val = 0; val < (1U << offsets.size()); ++val) {
+        // A birth in the center column requires three live neighbors
+        // from A. Test all physical vertical triples in A.
+        bool accept = true;
+        for(unsigned j = 2; j < offsets.size(); ++j)
+          if(((val >> (j - 2)) & 7) == 7)
+            accept = false;
+        if(accept)
+          possible |= 1U << val;
+      }
+      check(domain[t] == possible, "wide product differs from physical triple test");
+    }
+    return false;
+  });
+  check(count == 1, "lost zero column in wide phase plan");
 }
 
 
@@ -513,10 +619,376 @@ template <unsigned M> void strip_test(const std::string& name, Side side, EdgeMo
 }
 
 
+void row_order_test() {
+  for(int p = 2; p <= rows::Order::max_period; ++p) {
+    for(int k = 1; k < p; ++k) {
+      const auto g = Geometry::parse(std::to_string(k) + "c" + std::to_string(p) + "-f2b");
+      const rows::Order order(g);
+      auto physical_index = [&](std::int64_t y, std::int64_t t) {
+        return p * y + k * t + (t % p + p) % p / (p / order.tile);
+      };
+      for(int j = 0; j < 12 * p; ++j) {
+        const auto cell = g.to_physical(g.cell(0, j));
+        const auto at = physical_index(cell.y, cell.t);
+        check(at == j - j % order.tile + order.source_slot(g, j), "row physical index");
+        check(physical_index(cell.y, cell.t + 1) == at + order.jump[at % p], "row time jump");
+        check(order.back[order.next[at % p]] == order.jump[at % p], "inverse time jump");
+      }
+    }
+  }
+}
+
+template <unsigned Words> struct ScalarRows {
+  const RuleTable& rule;
+  EdgeMode left;
+  unsigned w;
+
+  bool live(unsigned row, int x) const {
+    if(x < 0 && left != EdgeMode::Background)
+      x = -x - (left == EdgeMode::Even);
+    return x >= 0 && x < static_cast<int>(w) && ((row >> x) & 1U);
+  }
+
+  rows::Row evolve(unsigned a, unsigned b, unsigned c) const {
+    unsigned y = 0;
+    for(int x = left == EdgeMode::Background ? -1 : 0; x <= static_cast<int>(w); ++x) {
+      unsigned mask = 0, bit = 0;
+      for(auto row : {a, b, c})
+        for(int col = x - 1; col <= x + 1; ++col)
+          mask |= static_cast<unsigned>(live(row, col)) << bit++;
+      if(rule.accepts(mask | 512U)) {
+        if(x < 0 || x == static_cast<int>(w))
+          return rows::invalid;
+        y |= 1U << x;
+      }
+    }
+    return static_cast<rows::Row>(y);
+  }
+
+  rows::Mask<Words> inverse(unsigned a, unsigned b, unsigned y) const {
+    rows::Mask<Words> values{};
+    for(unsigned c = 0; c < (1U << w); ++c)
+      if(evolve(a, b, c) == y)
+        values.set(c);
+    return values;
+  }
+
+  rows::Mask<Words> out(unsigned a, unsigned b) const {
+    rows::Mask<Words> values{};
+    for(unsigned c = 0; c < (1U << w); ++c) {
+      auto y = evolve(a, b, c);
+      if(y != rows::invalid)
+        values.set(y);
+    }
+    return values;
+  }
+};
+
+// Independently classify complete physical triples. Omitting neighbors
+// at a segment boundary can admit extra results but must preserve every
+// one that passes the whole-row test.
+template <unsigned Words, class Table>
+void ending_test(unsigned w, const Table& table) {
+  const auto n = 1U << w;
+  auto row = [&] { return static_cast<rows::Row>(random_word() % n); };
+  for(int i = 0; i < 32; ++i) {
+    const auto m = row(), x = row(), a = row(), b = row();
+    std::array<rows::Mask<Words>, 1 + rows::ending_classes> allowed{};
+    for(unsigned u = 0; u < n; ++u) {
+      const auto y = table.evolve(m, x, u);
+      if(y == rows::invalid)
+        continue;
+      allowed[0].set(y);
+      // Enumerate the next physical row V completely on the small
+      // table and sample it on the split tables. No membership test
+      // can depend on a value outside the strip.
+      for(unsigned j = 0; j < (Words == 1 ? n : 3U); ++j) {
+        const auto v = Words == 1 ? j : j ? row() : 0;
+        if(table.evolve(v, 0, 0))
+          continue;
+        const auto d = table.evolve(u, v, 0), e = table.evolve(x, u, v);
+        if(d == rows::invalid || e == rows::invalid || table.evolve(d, 0, 0))
+          continue;
+        const auto center = table.evolve(y, e, d), bottom = table.evolve(e, d, 0);
+        if(center == rows::invalid || bottom == rows::invalid || table.evolve(bottom, 0, 0))
+          continue;
+        const auto q = table.evolve(center, bottom, 0);
+        if(q == rows::invalid || table.evolve(q, 0, 0))
+          continue;
+        allowed[5].set(y);
+        if(!q)
+          allowed[6].set(y);
+        if(!q && !bottom)
+          allowed[7].set(y);
+        if(!q && !bottom && !d)
+          allowed[8].set(y);
+      }
+      const auto e = table.evolve(x, u, 0);
+      if(e == rows::invalid || table.evolve(u, 0, 0) || table.evolve(e, 0, 0))
+        continue;
+      const auto last = table.evolve(y, e, 0);
+      if(last == rows::invalid || table.evolve(last, 0, 0))
+        continue;
+      allowed[1].set(y);
+      if(!last)
+        allowed[2].set(y);
+      if(!last && !e)
+        allowed[3].set(y);
+      if(!last && !e && !u)
+        allowed[4].set(y);
+    }
+    auto previous = allowed[0];
+    for(unsigned k = 1; k <= rows::ending_classes; ++k) {
+      if(k == 5)
+        previous = allowed[0];
+      rows::Mask<Words> actual{};
+      if constexpr(requires { table.out(m, x, k); }) {
+        actual = table.out(m, x, k);
+      } else {
+        for(unsigned y = 0; y < n; ++y)
+          if(table.direct(m, x, y, k))
+            actual.set(y);
+        // Choose a likely nonempty join, but also cover empty ones.
+        auto copy = allowed[k];
+        auto y = copy.take();
+        auto z = y == rows::invalid ? rows::invalid : table.evolve(a, b, y);
+        if(z == rows::invalid)
+          z = row();
+        const auto both = actual & table.inverse(a, b, z);
+        check(table.through(m, x, a, b, z, k) == !both.empty(), "finite two-step projection");
+        rows::Mask<Words> list{};
+        table.materialize(m, std::array<rows::Row, 1>{x}, a, b, z, [&](auto value) { list.set(value); }, k);
+        check(list == both, "finite enumeration");
+      }
+      check((allowed[k] & actual) == allowed[k], "finite filter lost support");
+      check((previous & actual) == actual, "finite support not nested");
+      if constexpr(Words == 1)
+        check(actual == allowed[k], "single segment end");
+      previous = actual;
+    }
+  }
+}
+
+template <unsigned Words> void row_table_test(unsigned w, EdgeMode left, const RuleTable& rule) {
+  const rows::Table<Words> table(rule, left, w, true);
+  ending_test<Words>(w, table);
+  const ScalarRows<Words> scalar{rule, left, w};
+  const unsigned n = 1U << w;
+  const auto sample = std::min(n * n, 256U);
+  for(unsigned i = 0; i < sample; ++i) {
+    const unsigned a = sample == n * n ? i / n : random_word() % n;
+    const unsigned b = sample == n * n ? i % n : random_word() % n;
+    rows::Mask<Words> out{};
+    std::vector<rows::Mask<Words>> inverse(n);
+    for(unsigned c = 0; c < n; ++c) {
+      const auto y = scalar.evolve(a, b, c);
+      check(y == table.evolve(a, b, c), "row evolution");
+      if(y != rows::invalid) {
+        out.set(y);
+        inverse[y].set(c);
+      }
+    }
+    check(out == table.out(a, b), "row image");
+    for(unsigned y = 0; y < n; ++y)
+      check(table.inverse(a, b, y) == inverse[y], "row inverse");
+  }
+}
+
+// Exercise every one-hot pair of overlap masks. A spurious match
+// between the two values of an interior Y bit can otherwise hide
+// behind a different, valid assignment in a whole-row test.
+template <unsigned Gap> void middle_test(const RuleTable& rule, bool all_pairs) {
+  constexpr unsigned n = 4U << Gap;
+  rows::Middle<Gap> middle;
+  middle.build(rule);
+  auto evolve = [&](unsigned pair, unsigned c) {
+    unsigned result = 0;
+    for(unsigned j = 0; j < Gap; ++j) {
+      unsigned mask = 512, bit = 0;
+      for(unsigned row : {pair / n, pair % n, c})
+        for(unsigned i = j; i < j + 3; ++i)
+          mask |= ((row >> i) & 1U) << bit++;
+      if(rule.accepts(mask))
+        result |= 1U << j;
+    }
+    return result;
+  };
+  // In the fast regression cover each input pair once per side.
+  // In the full sweep pair each first equation with every second one.
+  for(unsigned k = 0; k < (all_pairs ? n * n * n * n : n * n); ++k) {
+    const unsigned mx = k % (n * n);
+    const unsigned ab = (mx * 397 + 51 + k / (n * n)) % (n * n);
+    unsigned outputs[16][16]{};
+    for(unsigned u = 0; u < n; ++u) {
+      const auto center = evolve(mx, u);
+      for(unsigned ends = 0; ends < 4; ++ends) {
+        const auto y = (center << 1) | (ends & 1) | ((ends >> 1) << (Gap + 1));
+        const auto l = (y & 3) + 4 * (u & 3), r = (y >> Gap) + 4 * (u >> Gap);
+        outputs[l][r] |= 1U << evolve(ab, y);
+      }
+    }
+    for(unsigned l = 0; l < 16; ++l)
+      for(unsigned r = 0; r < 16; ++r)
+        for(unsigned z = 0; z < (1U << Gap); ++z)
+          check(middle.join(mx, (ab << Gap) | z, 1U << l, 1U << r) == bool(outputs[l][r] & (1U << z)),
+                "middle overlap assignment");
+  }
+}
+
+// Cross-check scalar, direct, two-equation, and enumerated forms of
+// the same relation. A random Z alone would mostly give empty joins.
+template <unsigned Words> void projection_test(unsigned w, EdgeMode edge, const RuleTable& rule) {
+  const std::conditional_t<(Words <= 64), rows::Table<Words>, ScalarRows<Words>> full{rule, edge, w};
+  const rows::Projection<Words> projected(rule, edge, w, true);
+  ending_test<Words>(w, projected);
+  const auto row = [&] { return static_cast<rows::Row>(random_word() % (1U << w)); };
+  for(int i = 0; i < (Words <= 64 ? 5000 : 24); ++i) {
+    const auto a = row(), b = row(), mid = row();
+    std::vector<rows::Row> xs(1 + random_word() % 8);
+    std::generate(xs.begin(), xs.end(), row);
+    const auto seed = row();
+    auto y = full.evolve(mid, xs.front(), seed);
+    check(projected.evolve(mid, xs.front(), seed) == y, "projected evolution");
+    if(y == rows::invalid || i % 3 == 1)
+      y = row();
+    auto z = full.evolve(a, b, y);
+    if(z == rows::invalid || i % 3 == 2)
+      z = row();
+    const auto ys = full.inverse(a, b, z);
+    check(projected.inverse(a, b, z) == ys, "projected reverse");
+    rows::Mask<Words> possible{};
+    for(auto x : xs) {
+      const auto out = full.out(mid, x);
+      possible |= out;
+      check(projected.direct(mid, x, y) == out.contains(y), "projected direct");
+      check(projected.through(mid, x, a, b, z) == !(out & ys).empty(), "projected pair");
+    }
+    auto expected = possible & ys;
+    projected.materialize(mid, xs, a, b, z, [&](auto value) {
+      check(value == expected.take(), "projected enumeration");
+    });
+    check(expected.empty(), "missing projected rows");
+  }
+}
+
+// Follow a particular completion through every rolling cut, including
+// after donating a partially consumed branch. The scalar check validates
+// the fixture in its actual position, including both outside columns.
+template <unsigned Words, bool Dense = (Words <= 8)>
+void cycle_path(const char* geometry, const char* name, EdgeMode edge, unsigned bits,
+                std::vector<rows::Row> body, unsigned shift) {
+  using Cycle = std::conditional_t<Dense, rows::DenseCycle<Words>, rows::ProjectedCycle<Words>>;
+  const rows::Order order(Geometry::parse(geometry));
+  const auto rule = RuleTable::parse(name);
+  const ScalarRows<Words> scalar{rule, edge, bits};
+  const unsigned p = order.p;
+  const unsigned end = 2 * p + body.size();
+  std::vector<rows::Row> path(end + 2 * p);
+  for(unsigned j = 0; j < body.size(); ++j)
+    path[2 * p + j] = body[j] << shift;
+  for(unsigned j = 2 * p; j < path.size(); ++j)
+    check(scalar.evolve(path[j - 2 * p], path[j - p], path[j]) == path[j - p + order.jump[j % p]],
+          "invalid path fixture");
+
+  const Cycle cycle(order, rule, edge, bits, true);
+  const rows::SeedPlans plans(order, end);
+  std::vector<typename Cycle::State> states(end + 1);
+  std::vector<typename Cycle::Payload> jobs(end + 1);
+  check(cycle.begin(path.data() + 2 * p, jobs[2 * p], body.size()), "empty initial ring");
+  cycle.load(states[2 * p], jobs[2 * p]);
+  for(unsigned h = 2 * p; h <= end; ++h) {
+    const auto slot = h % p;
+    auto& state = states[h];
+    if(end - h < 3 * p) {
+      const auto domains = cycle.domains(state);
+      rows::Ending<Cycle> close(order, cycle.table, domains, slot, end - h, 96, plans);
+      const auto answer = close.solve(path.data() + h);
+      check(answer != rows::Answer::No, "lost implicit ending");
+      if(h == end)
+        check(answer == rows::Answer::Yes, "failed to join at zero gap");
+    }
+    if(h == end)
+      break;
+    if(h % 3 == 0 && h != 2 * p) {
+      if constexpr(Dense) {
+        auto pending = state.ring[slot];
+        while(pending.take() < path[h])
+          cycle.take(state, slot);
+      } else {
+        const auto& pending = *state.lists[slot];
+        while(state.position < pending.size() && pending[state.position] < path[h])
+          cycle.take(state, slot);
+      }
+      jobs[h] = cycle.release(state, slot);
+      cycle.load(state, jobs[h]);
+    }
+    auto row = cycle.take(state, slot);
+    while(row < path[h])
+      row = cycle.take(state, slot);
+    check(row == path[h], "row candidate lost");
+    check(cycle.extend(path.data() + h, slot, end - h, state, states[h + 1], row), "row transfer failed");
+  }
+
+  if constexpr(!Dense) {
+    if(order.tile != 1 || order.k < 2 || 1 + 2 * order.k >= order.p)
+      return;
+    // Force both parities of adjacent swaps on an actual ship. Start
+    // with empty workspace so no transfer can consult future answers.
+    // Check donation on the later row before filling the earlier one.
+    for(unsigned parity = 0; parity < 2; ++parity) {
+      std::vector<rows::Row> written(path.size(), 0);
+      states.clear();
+      states.resize(path.size() + 1);
+      jobs.clear();
+      jobs.resize(path.size());
+      check(cycle.begin(written.data() + 2 * p, jobs[2 * p], SIZE_MAX), "no open starting ring");
+      cycle.load(states[2 * p], jobs[2 * p]);
+      unsigned reordered = 0;
+      for(unsigned h = 2 * p; h < path.size(); ++h) {
+        auto& state = states[h];
+        const auto root = h % p;
+        if(state.offset == 0 && h >= 3 * p && h + 1 < path.size() && root + 1 < p && root % 2 == parity)
+          state.offset = 1;
+        const auto index = static_cast<int>(h) + state.offset;
+        if(state.offset > 0) {
+          ++reordered;
+          const auto& pending = *state.lists[root + 1];
+          while(state.position < pending.size() && pending[state.position] < path[index])
+            cycle.take(state, root);
+          jobs[h] = cycle.release(state, root);
+          check(!cycle.pending(state, root), "reordered donation retained siblings");
+          cycle.load(state, jobs[h]);
+          check(!state.offset, "job retained a gap");
+          state.offset = 1;
+        }
+        auto x = cycle.take(state, root);
+        while(x < path[index])
+          x = cycle.take(state, root);
+        check(x == path[index], "lost row at a reordered cut");
+        check(cycle.extend(written.data() + h, root, SIZE_MAX, state, states[h + 1], x),
+              "reordered transfer rejected a ship");
+      }
+      check(reordered && written == path, "incorrect reordered reconstruction");
+    }
+  }
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  const bool all_pairs = argc == 2 && std::string(argv[1]) == "--all-middle";
+  if(argc != 1 && !all_pairs)
+    throw std::invalid_argument("usage: boundary_regression [--all-middle]");
+  const auto highlife = RuleTable::parse("B36/S23");
+  middle_test<1>(highlife, all_pairs);
+  middle_test<2>(highlife, all_pairs);
+  middle_test<3>(highlife, all_pairs);
+  if(all_pairs) {
+    std::cout << comparisons << " middle checks passed\n";
+    return 0;
+  }
   using E = EdgeMode;
+  return_schedule_test();
   geometry_test<1>("3c7-f2b", "B3/S12", E::Odd, E::Background, {0});
   geometry_test<1>("c6d-f2b", "B3578/S24678", E::GlideEven, E::Odd, {0});
   geometry_test<3>("3c7-f2b", "B3/S12", E::Odd, E::Background, {0, 1, 2});
@@ -559,5 +1031,60 @@ int main() {
   phase_test("2c4d-f2b", "B3/S23", 3, 1);
   phase_test("c6d-f2b", "B3578/S24678", 6, 0);
   phase_test("2c8d-f2b", "B3/S23", 4, 0);
+  phase_test<WidePhaseTail>("c2-f2b", "B2456/S5678", 8, 3);
+  phase_test<WidePhaseTail>("c3-f2b", "B3/S23", 12, 2);
+  phase_test<WidePhaseTail>("2c4-f2b", "B3/S23", 15, 1);
+  phase_test<WidePhaseTail>("c4d-f2b", "B3/S23", 14, 0);
+  phase_test<WidePhaseTail>("2c8-f2b", "B37/S014568", 6, 0);
+  wide_phases("3c7-f2b", 1, 28);
+  wide_phases("2c8-f2b", 1, 31);
+  wide_phases("3c8-f2b", 3, 32);
+  row_order_test();
+  cycle_path<1>("c7-f2b", "B357/S017", E::Even, 4,
+      {1,1,0,0,0,0,3,0,2,4,4,4,7,4,5,6,0,0,3,0,1,2,1,2,3,0,1,2,1,6,1,2,5,5,4,7,4,2,3,0,2,1,1,0,0,0,1,1}, 0);
+  const std::vector<rows::Row> eighth = {1,0,0,1,2,0,1,3,0,0,3,6,4,3,7,4,12,7,15,7,9,6,6,14,7,13,5,12,5,2,5,2,5,1,2,1};
+  cycle_path<8>("c8-f2b", "B34/S346", E::Odd, 9, eighth, 0);
+  cycle_path<16, true>("c8-f2b", "B34/S346", E::Odd, 10, eighth, 0);
+  cycle_path<2>("3c7-f2b", "B346/S125678", E::Odd, 7,
+      {1,1,0,2,3,3,4,3,5,7,7,4,7,3,7,3,0,5,0,6,1,0,0,2,3,1,0,0,0,0,0,0,0,0,1}, 0);
+  cycle_path<4>("2c8-f2b", "B37/S014568", E::Odd, 8,
+      {0,1,0,0,0,0,3,4,2,2,0,6,7,14,0,6,14,7,15,15,8,7,12,7,3,12,1,0,1,4,1,0,0,1,2,1,0,1,0,1,1,0,1,0}, 0);
+  cycle_path<16>("3c7-f2b", "B346/S125678", E::Odd, 10,
+      {1,1,0,2,3,3,4,3,5,7,7,4,7,3,7,3,0,5,0,6,1,0,0,2,3,1,0,0,0,0,0,0,0,0,1}, 0);
+  cycle_path<16>("2c7-f2b", "B358/S03478", E::Even, 10,
+      {1,1,1,1,1,3,3,1,7,1,3,3,1,6,6,4,2,15,6,6,7,3,9,7,0,2,5,6,0,6,1,1,1}, 0);
+  // A 3c/8 orbit crossing each split in the wide projections.
+  // In the two reflected strips the other copy evolves independently.
+  const std::vector<rows::Row> orbit = {4,4,0,10,10,14,14,21,14,14,31,14,31,4,10,27,0,17,27,4,4,4,10};
+  for(auto edge : {E::Background, E::Odd, E::Even}) {
+    cycle_path<64>("3c8-f2b", "B2e3ai4r5i/S2ace3ejnq4ij", edge, 12, orbit, 4);
+    cycle_path<128>("3c8-f2b", "B2e3ai4r5i/S2ace3ejnq4ij", edge, 13, orbit, 4);
+    cycle_path<256>("3c8-f2b", "B2e3ai4r5i/S2ace3ejnq4ij", edge, 14, orbit, 5);
+    cycle_path<512>("3c8-f2b", "B2e3ai4r5i/S2ace3ejnq4ij", edge, 15, orbit, 5);
+  }
+  cycle_path<128>("2c8-f2b", "B37/S014568", E::Odd, 13,
+      {0,1,0,0,0,0,3,4,2,2,0,6,7,14,0,6,14,7,15,15,8,7,12,7,3,12,1,0,1,4,1,0,0,1,2,1,0,1,0,1,1,0,1,0}, 0);
+  // Place the active cells across the middle pair in a 14-bit row.
+  cycle_path<256>("2c8-f2b", "B34567/S12678", E::Background, 14,
+      {2,2,2,2,5,5,7,7,5,5,7,7,2,2,2,2,5,5,7,7,0,0,0,0,0,0,0,0,2,2}, 5);
+  for(auto left : {E::Background, E::Odd, E::Even}) {
+    const auto rule = RuleTable::parse(left == E::Odd ? "B34ar5in/S2i3-i4-nwz5ceny6cei7e8" : "B3/S23");
+    for(unsigned w = 1; w <= 6; ++w)
+      row_table_test<1>(w, left, rule);
+    row_table_test<2>(7, left, rule);
+    row_table_test<4>(8, left, rule);
+    row_table_test<8>(9, left, rule);
+    row_table_test<16>(10, left, rule);
+    row_table_test<32>(11, left, rule);
+    row_table_test<64>(12, left, rule);
+    projection_test<16>(10, left, rule);
+    projection_test<32>(11, left, rule);
+    projection_test<64>(12, left, rule);
+    projection_test<128>(13, left, rule);
+    projection_test<256>(14, left, rule);
+    projection_test<512>(15, left, rule);
+  }
+  projection_test<256>(14, E::Odd, highlife);
+  projection_test<512>(15, E::Odd, highlife);
   std::cout << comparisons << " boundary checks passed\n";
 }

@@ -64,20 +64,29 @@ def alarm(signum, frame):
     raise TimeoutError
 
 
-def measure(cmd, timeout, output):
+def measure(cmd, timeout, output, on_line=None):
     # wait4 gives per-child RSS without the millisecond-scale rounding of
     # subprocess.wait(timeout=...) on older Python versions.
     with output.with_suffix(".out").open("x") as out, output.with_suffix(".log").open("x") as err:
         start = time.monotonic()
-        with subprocess.Popen(cmd, stdout=out, stderr=err) as process:
+        target = out if on_line is None else subprocess.PIPE
+        with subprocess.Popen(cmd, stdout=target, stderr=err, text=on_line is not None) as process:
             signal.setitimer(signal.ITIMER_REAL, timeout)
             try:
+                if on_line is not None:
+                    for line in process.stdout:
+                        out.write(line)
+                        out.flush()
+                        on_line(line)
                 _, status, usage = os.wait4(process.pid, 0)
                 result = os.waitstatus_to_exitcode(status)
             except TimeoutError:
                 process.kill()
                 _, status, usage = os.wait4(process.pid, 0)
                 result = "timeout"
+            except BaseException:
+                process.kill()
+                raise
             finally:
                 signal.setitimer(signal.ITIMER_REAL, 0)
             process.returncode = os.waitstatus_to_exitcode(status)

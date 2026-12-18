@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Standalone Linux launcher for the unbounded odd HighLife 3c/7 experiment.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+usage() {
+    echo "Usage: experiments/adaptive/highlife {start|watch|status|pause|verify} WIDTH" >&2
+    exit 2
+}
+[[ $# == 2 ]] || usage
+width=$2
+case "$width" in
+    19) parts=2 ;;
+    21) parts=4 ;;
+    23) parts=7 ;;
+    25) parts=17 ;;
+    27|29) parts=32 ;;
+    *) usage ;;
+esac
+out="${ODD7_SAVEDIR:-saves}/highlife-3c7-odd$width"
+runner=experiments/adaptive/odd7.py
+log="$out/run.log"
+manifest="$out/parts.jsonl"
+
+running() {
+    [[ -f "$out/lock" ]] && ! flock -n "$out/lock" true
+}
+
+case "$1" in
+    start)
+        mkdir -p "$out"
+        # The Python process inherits the lock for the entire run.
+        exec 9>>"$out/lock"
+        if ! flock -n 9; then
+            echo "Already running. See $log" >&2
+            exit 1
+        fi
+        if [[ -f "$out/deepest.rle" || -f "$out/parts.completion.rle" ]]; then
+            echo "Results already saved in $out. Use verify to audit them."
+            exit 0
+        fi
+        read -r threads cpus < <(python3 -c '
+import os
+cpus = sorted(os.sched_getaffinity(0))[:16]
+print(len(cpus), ",".join(map(str, cpus)))')
+        if [[ ! -x "$out/odd7" ]]; then
+            # Keep the binary with the run so rebuilding elsewhere does
+            # not invalidate the manifest of a paused experiment.
+            make --no-print-directory build/odd7
+            cp build/odd7 "$out/odd7.new"
+            mv "$out/odd7.new" "$out/odd7"
+        fi
+        if [[ -d "$out/pause" ]]; then rmdir "$out/pause"; fi
+        export OMP_NUM_THREADS="$threads" OMP_THREAD_LIMIT="$threads"
+        touch "$log"
+        nohup setsid taskset -c "$cpus" python3 -B -u "$runner" "$manifest" \
+            --binary "$out/odd7" --width "$width" --parts "$parts" --interval 180 \
+            --threads "$threads" --progress --pause-file "$out/pause" --rle "$out/deepest.rle" \
+            </dev/null >>"$log" 2>&1 9>&9 &
+        echo "$!" >"$out/pid"
+        echo "Started width $width on $threads workers. Log in $log"
+        echo "Follow with experiments/adaptive/highlife watch $width"
+        ;;
+    watch|status)
+        if [[ ! -f "$log" ]]; then echo "No log in $out" >&2; exit 1; fi
+        if running; then
+            if [[ -d "$out/pause" ]]; then echo "Saving unfinished branches before pausing."; fi
+            if [[ $1 == watch ]]; then
+                echo "Ctrl-C leaves the search running."
+                exec tail -n 6 --pid="$(cat "$out/pid")" -f "$log"
+            fi
+            echo "Running"
+        elif [[ -f "$out/deepest.rle" || -f "$out/parts.completion.rle" ]]; then
+            echo "Finished. Results in $out"
+        else
+            echo "Stopped. Use start to resume from the last checkpoint."
+        fi
+        tail -n 6 "$log"
+        ;;
+    pause)
+        if ! running; then echo "No active run for width $width"; exit 0; fi
+        mkdir -p "$out/pause"
+        echo "Saving unfinished branches. Wait for status to show Stopped, then use start to resume."
+        ;;
+    verify)
+        audit=(python3 -B "$runner" "$manifest" --width "$width")
+        if [[ -f "$out/deepest.rle" ]]; then audit+=(--rle "$out/deepest.rle"); fi
+        exec "${audit[@]}"
+        ;;
+    *) usage ;;
+esac

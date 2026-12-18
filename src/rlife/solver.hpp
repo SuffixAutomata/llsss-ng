@@ -5,12 +5,14 @@
 #include "geometry_render.hpp"
 #include "indexed_executor.hpp"
 #include "partition.hpp"
+#include "return_schedule.hpp"
 #include "rule.hpp"
 #include "succinct_slice_tree.hpp"
 #include "util.hpp"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -82,6 +84,7 @@ enum class PartialMode { None, Final, Every };
 // place and append new modes so older checkpoint configurations retain their
 // meaning.
 enum class SaveMode { None, Final, Every, Pause };
+enum class ReturnPlan { Fixed, Adaptive, Rows, Slices };
 
 struct Options {
   std::string rule = "S23/B3";
@@ -104,6 +107,10 @@ struct Options {
   unsigned return_by = 0;
   unsigned probe_returns = 0;
   std::optional<unsigned> terminal_rows;
+  ReturnPlan return_plan = ReturnPlan::Fixed;
+  [[nodiscard]] bool terminal_search() const {
+    return return_by || probe_returns || return_plan != ReturnPlan::Fixed;
+  }
   // Zero disables the soft cap.  This is a row-boundary stop request, not an
   // allocator limit: a row is always returned to checkpointable form first.
   std::uint64_t max_rss_bytes = 0;
@@ -263,7 +270,12 @@ struct PairGate {
 class CheckpointWriter;
 class CheckpointReader;
 
-extern volatile std::sig_atomic_t checkpoint_interrupt_requested_;
+// The signal may arrive on any search worker. atomic_flag is lock-free
+// even on platforms without lock-free counters.
+inline std::atomic_flag checkpoint_interrupt_flag{};
+inline bool checkpoint_interrupt_requested() noexcept {
+  return checkpoint_interrupt_flag.test(std::memory_order_relaxed);
+}
 void install_checkpoint_interrupt_handler();
 
 inline std::vector<std::string> split_words(std::string text) {
@@ -366,8 +378,10 @@ Orthogonal and diagonal fixed-width LLSSS using succinct two-column slice trees.
   --return-strip N           precompute possible returns on 2 or 3 edge columns
   --return-by N              find any completion by W position N from @bg
   --probe-returns N          try an early completion every N W tiles from @bg
-                             both imply bcaf, no checkpoints or partials
-  --terminal-rows N          cap free rows in the final join (0..3p, default: auto)
+  --adaptive-returns         adapt the search for one ship, optionally with --return-by
+                             use =rows or =slices to select the algorithm
+                             all three imply bcaf, no checkpoints or partials
+  --terminal-rows N          cap free rows in the final join (0..3p, adaptive slices up to 4p)
   -h, --help                 show this help
 
 Symmetric edges are checked for compatibility with the selected lattice and
@@ -576,6 +590,12 @@ inline Options parse_cli(int argc, char** argv) {
       options.return_by = unsigned_integer(current);
     } else if(current == "--probe-returns") {
       options.probe_returns = unsigned_integer(current);
+    } else if(current == "--adaptive-returns" || current == "--adaptive-returns=auto") {
+      options.return_plan = ReturnPlan::Adaptive;
+    } else if(current == "--adaptive-returns=rows") {
+      options.return_plan = ReturnPlan::Rows;
+    } else if(current == "--adaptive-returns=slices") {
+      options.return_plan = ReturnPlan::Slices;
     } else if(current == "--terminal-rows") {
       options.terminal_rows = unsigned_integer(current, true);
     } else if(current == "--threads") {
@@ -613,7 +633,7 @@ inline Options parse_cli(int argc, char** argv) {
     options.explicitly_set.insert("geometry");
     options.explicitly_set.insert("start");
   }
-  if(options.return_by || options.probe_returns) {
+  if(options.terminal_search()) {
     if(options.halt_height >= 0 || !options.loadfile.empty() || !options.halt_on_ends || !options.detect_ends ||
        (options.explicitly_set.contains("bcaf") && !options.bcaf) ||
        (options.explicitly_set.contains("save") && options.save_mode != SaveMode::None) ||
@@ -662,7 +682,7 @@ public:
       if(paths_alias(options_.status_output, options_.partial_output) || paths_alias(options_.status_output, options_.stats_output))
         throw std::runtime_error("status output must differ from partial and slice-stats outputs");
     }
-    if(options_.save_mode != SaveMode::None || options_.return_by || options_.probe_returns)
+    if(options_.save_mode != SaveMode::None || options_.terminal_search())
       install_checkpoint_interrupt_handler();
     const bool loading = !options_.loadfile.empty();
     loaded_from_checkpoint_ = loading;
@@ -689,7 +709,7 @@ public:
     geometry_ = Geometry::parse(options_.geometry);
     rule_ = RuleTable::parse(options_.rule);
     geometry_.validate_edges(options_.left_edge, options_.right_edge);
-    if(options_.return_by || options_.probe_returns)
+    if(options_.terminal_search())
       initialize_terminal_search();
     geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
     build_pair_transition_table();
@@ -746,8 +766,8 @@ public:
   }
 
   int run() {
-    if(options_.explicitly_set.contains("boundary_rows") || options_.boundary_rows > 1 ||
-       options_.boundary_gap || options_.rolling_cover || options_.return_strip)
+    if(!use_row_cycle_ && (options_.explicitly_set.contains("boundary_rows") || options_.boundary_rows > 1 ||
+       options_.boundary_gap || options_.rolling_cover || options_.return_strip))
       initialize_boundary_search();
     std::cout << "rlife: geom=" << geometry_.source << " lattice=" << (geometry_.diagonal() ? "diagonal" : "orthogonal") << " p=" << geometry_.period
               << " k=" << geometry_.displacement << " subtiles=" << geometry_.subtile_count << " rule=" << options_.rule << " width=" << width_
@@ -787,7 +807,7 @@ public:
       }
       return finish(0, "halt");
     }
-    if(checkpoint_interrupt_requested_) {
+    if(checkpoint_interrupt_requested()) {
       return finish_interrupted();
     }
     if(memory_cap_reached_ && !options_.partition_constraint.has_value()) {
@@ -797,10 +817,29 @@ public:
       return finish(0, "memory_cap");
     }
 
+    if(use_row_cycle_)
+      return search_row_cycles();
     std::size_t completed_rows = 0;
     for(;;) {
-      if(checkpoint_interrupt_requested_) {
+      if(checkpoint_interrupt_requested()) {
         return finish_interrupted();
+      }
+      if(options_.return_plan != ReturnPlan::Fixed) {
+        std::uint64_t edges = 0;
+        for(const auto& gate : pair_gates_)
+          edges += gate.size();
+        schedule_.observe(edges);
+        if(!options_.return_by && probe_cut_ != no_cut && height_ < probe_cut_ &&
+           height_ >= geometry_.long_window() && geometry_.complete_tile(height_) &&
+           !options_.probe_returns && !options_.terminal_rows && options_.max_rss_bytes &&
+           schedule_.reserve_probe(options_.max_rss_bytes, getMaxRSS())) {
+          if(options_.phase_timings)
+            std::cerr << "Terminal pressure moving probe " << probe_cut_ << " to " << height_ << '\n';
+          probe_cut_ = height_;
+        }
+        if(height_ < return_cut_ && return_cut_ - height_ <= options_.boundary_rows &&
+           options_.return_by && !options_.probe_returns && !options_.terminal_rows)
+          consider_early_join();
       }
       if(height_ >= std::min(return_cut_, probe_cut_)) {
         if(auto result = try_terminal())
@@ -822,7 +861,15 @@ public:
         row_reported = true;
       };
 
-      const auto advanced = boundary_search_ ? advance_boundary(completed_rows) : 0U;
+      unsigned advanced = 0;
+      try {
+        if(boundary_search_)
+          advanced = advance_boundary(completed_rows);
+      } catch(const TerminalStop&) {
+        if(checkpoint_interrupt_requested())
+          return finish_interrupted();
+        return finish(0, "memory_cap");
+      }
       const bool supported = advanced != 0 || advance_one_row();
       if(!supported) {
         if(geometry_.subtile_count != 1) {
@@ -884,7 +931,7 @@ public:
         return finish(0, "row_limit");
       }
 
-      if(checkpoint_interrupt_requested_)
+      if(checkpoint_interrupt_requested())
         return finish_interrupted();
       monitor_memory_cap();
       if(memory_cap_reached_) {
@@ -900,7 +947,7 @@ public:
       if(options_.save_mode == SaveMode::Every && height_ % static_cast<std::size_t>(options_.save_every) == 0) {
         save_checkpoint();
       }
-      if(checkpoint_interrupt_requested_) {
+      if(checkpoint_interrupt_requested()) {
         return finish_interrupted();
       }
     }
@@ -913,10 +960,19 @@ private:
   std::optional<Board> sparse_completion();
   void initialize_boundary_search();
   unsigned advance_boundary(std::size_t completed_rows);
-  struct TerminalSearch;
+  template <class Plan> struct TerminalSearch;
+  struct TerminalStop {};
   static constexpr auto no_cut = std::numeric_limits<std::size_t>::max();
   std::size_t return_height_ = no_cut, return_cut_ = no_cut, probe_cut_ = no_cut;
+  bool use_row_cycle_ = false;
+  std::size_t deepest_prefix_ = 0;
+  ReturnSchedule schedule_;
+  std::size_t confirmed_through_ = 0;
+  void select_return_plan(std::size_t width);
+  int search_row_cycles();
+  void finalize_terminal(Board& result, std::size_t limit) const;
   void initialize_terminal_search();
+  void consider_early_join();
   std::optional<int> try_terminal();
 
   bool advance_one_row() {

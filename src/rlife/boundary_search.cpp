@@ -221,6 +221,15 @@ template <unsigned K> struct Solver::BoundarySearch::Sweep {
       : s(solver), plan(p), h(s.height_), n(s.slices_.size()), workers(s.options_.verbose ? 1 : s.options_.worker_count),
         right(n), tails(n), keep(n), output(n - 1) {}
 
+  // Adaptive jobs do not write checkpoints. Between columns all
+  // workers have joined, and neither pass has changed the input. We
+  // can abandon an oversized block without completing the other pass.
+  void check_stop() const {
+    s.monitor_memory_cap();
+    if(s.options_.return_plan != ReturnPlan::Fixed && (s.memory_cap_reached_ || checkpoint_interrupt_requested()))
+      throw TerminalStop{};
+  }
+
   template <class Visit> void walk(std::size_t i, Visit visit) {
     if(s.can_walk_current_edges_parallel(i)) {
       s.walk_current_edges_parallel<false>(i, visit);
@@ -411,7 +420,7 @@ template <unsigned K> struct Solver::BoundarySearch::Sweep {
       finish_right(i, dst, previous);
       right[i].encode(std::move(dst), workers);
       future = std::move(previous);
-      s.monitor_memory_cap();
+      check_stop();
     }
     unsigned possible = 0;
     if(ends.enabled()) {
@@ -541,7 +550,7 @@ template <unsigned K> struct Solver::BoundarySearch::Sweep {
       if(indexed && !gate.index_ready(h + K))
         throw std::logic_error("invalid boundary output index");
       left = std::move(next);
-      s.monitor_memory_cap();
+      check_stop();
     }
 
     return true;
@@ -756,7 +765,7 @@ unsigned Solver::advance_boundary(std::size_t completed_rows) {
     return 0;
   // Use short steps at the inexpensive end of a bounded search. Do not
   // cross a requested halt, checkpoint, partial or partition materialization.
-  if(options_.halt_height >= 0 || options_.return_by || options_.probe_returns) {
+  if(options_.halt_height >= 0 || return_cut_ != no_cut || probe_cut_ != no_cut) {
     const auto target = options_.halt_height >= 0 ? static_cast<std::size_t>(options_.halt_height) * geometry_.subtile_count
                                                   : std::min(return_cut_, probe_cut_);
     if(target <= height_)

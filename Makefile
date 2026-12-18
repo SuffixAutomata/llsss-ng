@@ -10,7 +10,7 @@ CPPFLAGS ?=
 LDFLAGS ?=
 
 TARGET := rlife
-SOURCES := src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp
+SOURCES := src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp
 OBJECTS := $(SOURCES:.cpp=.o) src/rlife/indexed_executor.o
 HEADERS := $(wildcard src/rlife/*.hpp)
 
@@ -32,6 +32,10 @@ src/rlife/indexed_executor.o: src/rlife/indexed_executor.cpp src/rlife/indexed_e
 
 clean:
 	rm -f $(TARGET) $(OBJECTS)
+
+build/odd7: experiments/adaptive/odd7.cpp src/rlife/indexed_executor.cpp $(HEADERS)
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc $< src/rlife/indexed_executor.cpp $(LDFLAGS) -fopenmp -o $@
 
 build/structural_regression: tests/structural_regression.cpp $(HEADERS) src/rlife/indexed_executor.o
 	mkdir -p build

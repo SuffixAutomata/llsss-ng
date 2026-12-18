@@ -1,0 +1,732 @@
+# Adaptive search for one return
+
+## What the search decides
+
+Start with a fixed-width strip of stable background. Require activity in
+the first tile after the initial blank window. A completion returns to a
+whole window of blank rows. It represents a finite spaceship in the
+specified rule, geometry, width and edge conventions. The periods in a
+query are unreduced. For example, a c/4 ship can also answer a 2c/8 query.
+The search may return any witness. A different ordering or worker count
+can change the one it finds.
+
+The optional `--return-by W` includes **both** blank windows. One W tile
+contains `gcd(k,p)` flattened rows for orthogonal motion and twice as
+many for diagonal motion. At a tile boundary the blank window has 2p rows
+orthogonally and 4p diagonally. Every earlier completion can be padded
+through W because the background is stable. A cut can fall inside a tile,
+but the requested bound must end on a tile boundary.
+
+For example, these are two distinct questions in Life.
+
+```bash
+./rlife llsss --adaptive-returns --threads 16 --rule B3/S23 --left-edge odd \
+  --phase-timings --status-output open.json c8-f2b '@bg(9)'
+./rlife llsss --adaptive-returns --threads 16 --rule B3/S23 --left-edge odd \
+  --return-by 85 --max-memory 7GiB --status-output finite.json 3c7-f2b '@bg(16)'
+```
+
+The first run has no length limit. The second has at most 57 flattened
+rows between the two 14-row windows. The tests use fresh background
+starts with the first-tile activity filter. The general adaptive engine
+has no checkpoint or periodic partial output. The separate
+[odd HighLife launcher](experiments/adaptive/README.md#running-and-monitoring-from-a-terminal)
+can save and resume a 3c/7 search.
+
+| Status | Meaning |
+|---|---|
+| `completion` | One verified witness, possibly shorter than the tested bound |
+| `bounded` | No completion by W, including every shorter length |
+| `exhausted` | No completion of any length for this search |
+| `memory_cap`, interrupt, timeout | Incomplete search |
+
+An adaptive slice probe that rules out returns through a particular W
+records `no_return_through_w_position`. A stopped join cannot advance
+this field. `deepest_prefix` is the furthest one row-search branch got.
+It gives no lower bound on a ship's length. A cut height is the size of
+the prefix used to make the decision, which may be much less than the
+tested W even for coprime velocities.
+
+For an orthogonal strip with right edge `bg`, solver width includes the
+two fixed background columns on the right. On the left an odd axis uses
+no extra column, an even axis uses a duplicate and background uses two
+fixed columns. Thus widths 14 odd, 15 even and 16 background each give
+12 independently chosen bits per physical row. An odd or even strip
+represents the corresponding reflected pattern.
+
+For orthogonal motion the physical width across all phases is at most
+`2b−1` for an odd axis, `2b` for an even axis and `b` for background on
+both sides, where `b` is the number of free bits. The last case admits
+symmetric patterns too. A smaller width fits by padding at the right.
+With `s = gcd(k,p)`, changing the spatial or temporal origin by one
+changes the first active **tile** by `p/s` or `k/s`. These integers are
+coprime, so the first activity can be placed in the required tile.
+
+## Two representations of an ending
+
+### Joining a slice frontier to the blank end
+
+The starting point is the [earlier boundary search](experiments/boundary-relations/ALGORITHMS.md).
+At a cut h we have a graph of supported adjacent columns in the old
+prefix. We can ask whether g further free rows followed by a blank window
+complete any path across that graph. A successful negative join checks
+all the way across the width.
+
+Work from right to left. Suppose the next three columns, from left to
+right, are A, B, C. An incoming suffix fixes C and carries a set of B
+values. Once B is also fixed, the equations centered in B constrain the
+bits in A **separately for each physical time phase**. One byte holds
+any subset of the eight assignments to three bits. Two bytes can hold
+the subsets of the sixteen assignments to four bits. The product of
+those subsets can stand for many concrete columns while retaining one
+common suffix witness. The cycle over phases enforces the constraints
+between successive choices of B. This factorization uses the full
+evolution equations, including those at the closing end.
+
+The adaptive join uses four further observations.
+
+1. A prospective next column D on the left must satisfy a phase link
+   at every time. While testing A, record which old D values support
+   each link. Keep four bits per phase, indexed by up to two history
+   bits. Merging more history values into the same index can only admit
+   extra possibilities. An old D column incompatible with this mask can
+   skip the whole join. A match still needs the exact check.
+2. Separately possible D values at different times may come from
+   **different columns**. For an old A,B pair that produces many
+   messages, walk the old graph one step farther left and gather the
+   signatures of the actual D columns. If none satisfies the mask
+   simultaneously at every phase, discard the message before storing it.
+   The lookup has a work limit. A partial list never rejects anything.
+   The next layer uses the observed rejection rate and the number of
+   messages tested per lookup to raise or lower the reuse threshold.
+3. With four-bit phase domains, or after seeing a very large layer,
+   keep the actual D,A,B inputs to the next phase product. Before
+   storing a message, try that next join until it emits a single
+   continuation. Its absence under **all** old D columns proves that
+   the message cannot be used. An interrupted local test keeps the
+   message. This can repeat a little work in exchange for a much
+   smaller next layer.
+4. After a layer, only parents pointed to by surviving children can
+   participate in a final path. For each referenced parent, store its
+   old leaf, concrete column and index into the already compacted suffix.
+   Rewrite all the child pointers. The product and compatibility table
+   have done their job. This is safe because the saved suffix works for
+   **every** column in the product. The separate shared-suffix algorithm
+   retains its immutable records, since an earlier run can still be used
+   at a later position.
+
+**Why sharing across positions is compatible with the context test.**
+If the full old pair above the cut fits in 64 bits, a shorter suffix with
+the same pair and ending message can replace a longer one. Blank columns
+pad its right boundary. Its predecessor need not be available at the
+position where the suffix first appeared. For a message formed at
+position i, collect predecessor columns from the union of positions
+1 through i. A true witness using the message at any of these positions
+supplies a column in that union. Visit position 1 first and keep its
+weaker border condition when the same D occurs again. D can be the
+leftmost column there, so a further E cannot be required. At position 0
+redo the join from scratch with no D test. Only the earlier completed
+layers can supply suffixes to the current layer. This last rule enforces
+the width bound.
+
+The first automatic cut ordinarily leaves up to 3p free rows. In the
+last block before it, estimate the cost of more prefix rows from peak
+resident memory and the growth in supported edges. A large prefix can
+move the whole block into the ending. During a steep expansion the
+solver can also take a single prefix row and move the rest into the
+ending. This adjustment is for orthogonal coprime motion at periods
+6 through 8. The optional `--terminal-rows` overrides the first cut.
+
+For an unbounded slice search, probes are optional. A miss does not
+delete any old prefix or branch that might return later. The scheduler
+counts prefix edges, estimates the cost of another block from their
+recent growth and accounts separately for mask rejections, full visits
+and generated messages. Cheap probes move closer together and try more
+free rows. Expensive or aborted probes move farther apart and try fewer.
+A work limit on a bounded join returns to the intact frontier, so the
+solver can advance and try again. Only a completed join, an empty
+frontier or reaching the requested bound can certify a negative.
+
+With a memory cap the next ordinary probe may come too late. Once peak
+RSS has reached 64 MiB and is growing, estimate the next peak by scaling
+it by the ratio of successive supported edge counts. If this reaches
+70% of the cap, try closing an extra 3p rows now. After a work limit,
+decrease the span in half-period steps down to 2p, with tile alignment.
+Skip retries already covered by a completed probe. Require fresh
+growth of both the edge count and peak RSS before repeating this
+precaution. This policy can establish a useful finite bound on a run
+that subsequently runs out of memory. It can also spend time on
+unnecessary probes. An RSS cap is still checked at discrete points and
+can be exceeded.
+
+### Rolling rows with a local cycle of constraints
+
+For narrow orthogonal problems the other representation keeps the last
+2p complete rows of a prefix and a small constraint problem on the next
+p rows. It searches depth first. Its future is local even on a branch
+hundreds of rows deep.
+
+For physical time `0 <= t < p` and `s = gcd(k,p)`, use the row index
+
+    p*y + k*t + floor(t/(p/s)).
+
+This interleaves the s subtiles. Stepping one physical row always adds
+p. Stepping one generation adds a positive jump d less than p, including
+the translation at the wrap. The residues modulo p form a single time
+cycle. The jumps sum to kp. For coprime k,p each jump is k.
+
+At the current cut let `A[j]`, `B[j]`, `X[j]` have offsets j−2p, j−p,
+j for `0 <= j < p`. The A and B rows are known. Write `F(a,b,c)` for
+the complete physical evolution of the middle row, including the check
+that nothing is born outside a background edge. In the following
+equations d is the jump for the phase at j.
+
+| Position | Constraint |
+|---|---|
+| j+d < p | `F(A[j],B[j],X[j]) = B[j+d]` and `F(B[j],X[j],U) = X[j+d]` for some lower row U |
+| j+d ≥ p | `F(A[j],B[j],X[j]) = X[j+d-p]` |
+
+Propagate support around the cycle. Every completion supplies values for
+all these rows, including U. Consequently a loss of all support proves
+failure. Independent existential choices of U may allow false positives.
+Those choices become subject to the actual equations as rows are fixed.
+When X[0] is committed, only two incident links change. Reuse the other
+domains and stop propagating when the change has died out.
+
+**Carrying a small relation through time.** With at most nine free
+bits at periods 7 or 8 and more than 2p free rows left, combine the two
+changed links. Write x for the committed X[0], Y for the next time
+phase, M for the previous phase at j, and Z for the one before M at q.
+U, N, Q are the rows below x, M, Z. The diagram shows the relevant
+physical rows in each phase, with time increasing down the page.
+
+```text
+                B[q]  Z  Q  ...
+          A[j]  B[j]  M  N
+          B[0]    x   U
+                  Y
+```
+
+In addition to `F(A[j],B[j],M) = x`, require
+
+    M = F(B[q],Z,Q)     N in out(Z,Q)
+    U = F(B[j],M,N)     Y = F(B[0],x,U)
+
+Here `out(a,b)` is the set of values `F(a,b,c)` over all legal c.
+When q crosses the cut, omit the two tests on the first line. Keep
+the possible N **separately for each M**. After one physical time
+jump, these pairs play exactly the role of Z,Q in the new diagram.
+For a jump of several flattened rows, the intervening frames carry
+references to the original list. A donated job copies every pending
+list it needs. Any real completion supplies all four equations, so
+induction preserves its pairs. This is a restriction on future support,
+never a requirement that a configuration repeat a learned pattern.
+When more than 2p but at most 4p rows remain, use the distance to the blank end at each
+of the three centers x, M and Q. In particular, Q is a full physical
+row below Z. Once at most two full blocks are free,
+fall back to the ordinary cycle with fixed zeros at and past the bound.
+Open c/7 and c/8 searches also use these pairs at ten free bits. At
+that width the solver constructs images as needed.
+
+For the larger row alphabets, if every two successive jumps sum to less
+than p, a wrapping link always follows a nonwrapping link. Eliminate its
+input Y. For fixed X and Z the combined test is
+
+    exists U,Y     F(M,X,U) = Y   and   F(A,B,Y) = Z.
+
+Only p−k lists of row values remain. Two adjacent groups of output cells
+share two input bits. Across the two equations this gives just 16 joint
+assignments of the two overlaps of U and Y. Intersect the possibilities
+for each assignment. At 13 to 15 free bits, one to three middle output
+cells connect two outer groups of six outputs each. With one middle
+cell the left and right overlaps share one bit of U and one of Y.
+One 64-bit word holds the 64 joint assignments to the six distinct
+bits.
+
+With two or three middle cells the overlaps are disjoint. Represent
+their compatibility by a 16 × 16 bit matrix. A bit in row r, column l
+stands for one right assignment r and one left assignment l. With
+three middle cells there is also one interior bit each of U and Y.
+The interior U occurs in the first equation only, so take the union
+over its two possible values. The interior Y occurs in **both**
+equations. Use a separate matrix for each value of this bit.
+
+Precompute the first equation's matrix for M,X and the second
+equation's matrix for A,B,Z. The second ignores U, so its 64-bit
+pattern repeats four times. Intersect corresponding matrices before
+taking their union. Finally intersect with the Cartesian product of
+the assignment masks from the outer segments. One nonzero bit
+witnesses a common choice for every shared variable. Conversely,
+any solution sets its bit in all three masks. This is the same test
+as enumerating five-bit strings of Y in the three-cell case. AVX2
+tests all 256 positions in parallel. The portable code uses the same
+four 64-bit words.
+
+At a background edge the right mask is often empty, so the vector
+code checks it first. When Z is committed, enumerate all supported
+Y values in order. Intersect the right inverse list with the possible
+right outputs at M,X, allowing both values of the extra bit on the
+left. With middle cells and several X values, take the union of these
+right outputs first. A missing bit rules out every X before expanding
+the middle cells. For each surviving bit, still require the same X
+and consistent overlaps on both sides before emitting a row.
+
+When the newly introduced list has multiple values and its target
+has at most eight, check the link in both directions. A single pass
+removes source rows with no possible output and collects the supported
+outputs. Only this first source list is sure to be local to the active
+frame. Later transfers can share lists with other branches.
+
+**Recovering a shared lower row only on demand.** At 3c/8 a
+chronological choice of X[0] changes the following chain of phases.
+Numbers in parentheses are offsets in the original cut.
+
+    W(4) → V(7) → Z(2) → M(5) → x(0) → Y(3)
+                  Q(10)  N(13)  U(8)
+
+The projected cycle already ensures that some V produces Z and that
+some Q produces M. But the row immediately below Z has to be the
+**same Q** in both phases. For each proposed M require a common
+solution of
+
+    V in out(B[4],W)      Z = F(A[7],B[7],V)
+    Q in out(B[7],V)      M = F(B[2],Z,Q).
+
+Reconstruct the list of V separately for each Z. Cache only the lists
+requested while trying the children of this prefix. If the product of
+the sizes of Z, M and Y is at most 128, also test
+
+    N in out(Z,Q)         U = F(B[5],M,N)      Y = F(B[0],x,U).
+
+These are equations in a real extension, so removing M without a
+witness for them preserves any possible completion. The test runs
+after the ordinary forward pass, for at most 64 parent values of Z
+and 128 surviving M. If the product of the sizes of Z and M is at most
+128, also remove each Z left without a partner. Propagate again from
+M if its list shrank. This avoids leaving later lists with support
+from a removed M. Large products, a skipped test or a discarded cache
+can cost extra trials but cannot remove a solution.
+
+### Changing the order while keeping a local boundary
+
+Consider one block of p rows starting at a multiple of p. At phase i
+the first unknown row is at offset r[i], equal to i if that row is
+unassigned, or i+p if assigned. Write j for the next time phase and
+define
+
+    gap[i] = r[i] + jump[i] − r[j].
+
+For a chronological cut each gap is 0 or p. A zero means that the
+equation with bottom input at r[i] has a known target, one row above
+r[j]. A gap of p means the target is the unknown at r[j]. The sum of
+gaps is kp at every cut, so preserving this condition keeps exactly k
+wrapping links. Assigning row i subtracts p from its incoming gap and
+adds p to its outgoing gap. This is legal precisely when the incoming
+gap is p and the outgoing gap is zero.
+
+Requiring the wrapping links to be isolated keeps the same inexpensive
+two-equation projection after every move. Allow longer runs and the
+number of orders grows, at the expense of composing more equations
+when testing a pair of explicit values. These are the counts from
+[enumerating the subsets](experiments/adaptive/cut_orders.py) that
+can be reached from the empty block and extended to the complete one.
+
+| Speed | Longest allowed run | Subsets | Legal orders |
+|---|---:|---:|---:|
+| 2c/7 | 1 | 14 | 21 |
+| 2c/7 | 2 | 18 | 33 |
+| 3c/7 | 1 | 8 | 1 |
+| 3c/7 | 2 | 24 | 124 |
+| 3c/8 | 1 | 16 | 34 |
+| 3c/8 | 2 | 36 | 414 |
+
+The search needs only **one** legal order per branch. Every completion
+assigns a value to whichever variable is chosen. Testing all supported
+values of that variable keeps the completion reachable. This argument
+also permits changing the order on the basis of observed domain sizes.
+
+For 2c/7 and 3c/8, with isolated wraps, each order can be obtained by
+swapping some disjoint adjacent pairs. At a chronological cut choose
+X[1] first. The previously implicit row at 1+p−k now has known output
+X[1]. Make it explicit and eliminate the new unknown at 1+p. The link
+from 1+p−2k goes directly to the newly explicit variable. Its outgoing
+link goes through 1+p to 1+k. Next choose X[0], restoring the ordinary
+cut two rows farther along. All other equations are unchanged.
+
+The solver takes this option when X[1] has at most half as many values
+as X[0]. At 3c/8 it first gives priority to the shared lower row test
+when Z has at most 64 values. Keep the first period, comparisons at
+whole period boundaries,
+and the last four periods of a bounded search in chronological order.
+Never split a pair across a period or begin one when the next two rows
+could complete a blank return. The gap lasts for one decision. While it
+is open the worker can still donate work from any contiguous ancestor.
+
+### Information from a finite blank end
+
+At a finite bound we can also ask whether the bottom of the strip can
+stay blank. If U is the last possibly active row in its phase, the local
+equations give
+
+    Y = F(M,X,U)       E = F(X,U,0)       W = F(Y,E,0).
+
+U, E and W must each evolve to zero below them. Some of the three are
+already forced zero by their positions. A split segment that needs the
+neighbor of an evolved row allows either value there. The resulting
+sets can be loose. The check is only a necessary condition.
+
+If one additional row V is possible, require `F(V,0,0) = 0`. Compute
+`E = F(X,U,V)` and `D = F(U,V,0)`. Apply the preceding two-row test
+one time step later to Y,E,D. Union over the possible V before using
+the table. At the end of a short strip these necessary conditions
+propagate information from the blank boundary into the prefix before
+any complete seed has been chosen.
+
+Finally, the remainder of a **single physical time phase** plus the
+known prefix determines the rest of a bounded ending. Choose a cheap
+phase and try its possible last few rows. The equation whose bottom
+input is at offset r gives an output at r−p+d. Following these descending
+paths into the prefix provides inverse constraints on the seeds. One
+turn drops p(p−k) rows, so using at most p−k seeds ensures that earlier
+layers supply the other two inputs along a path. A complete trial goes
+around the time cycle, checks the return to the seed and verifies the
+blank end. If the work budget runs out the ordinary row expansion takes
+over. With no free rows the check is definitive.
+
+For a fixed W the paths from a possible seed into the prefix depend
+only on the remaining distance. Compute them once. At each cut price
+the paths using the current domain sizes. For projected rows, this
+uses lengths of sorted lists and only builds masks on the chosen path.
+
+**Learning when to close.** With less than one period free, an entire
+phase is known. Always use it. For distances from p through 3p−1,
+each worker occasionally times an attempt. A deferred attempt saves
+zero. When the attempt proves absence, run ordinary expansion on
+that same subtree, stopping after 64 choices at most. This estimates
+the avoided work under the current policy for smaller distances.
+There is only one sample in flight per worker. It cannot donate
+branches, and it can stop early only within a subtree already proved
+empty. At each distance compare total cost and savings every 16
+samples, with a small margin to avoid toggling. Back off the sampling
+rate as the estimates mature. Times change search order and work counts.
+Every negative still follows from exact tests.
+
+### Why the open row search terminates
+
+With two background edges, compare the first p rows after the initial
+window with their horizontal reflections. At the first difference keep
+the orientation with the smaller row value. The Hensel rules supported
+here are invariant under reflection, as are both boundary conditions
+and the return bound. A tied prefix keeps both orientations. A job
+receiving a prefix can make the very same comparison.
+
+After the first active tile, compare whole 2p-row windows on the current
+path at multiples of p. Equal windows at equal phase permit deleting
+the intervening segment. All equations crossing the splice see the
+same inputs. The shortened path retains the first activity and fits
+any upper bound. A shortest witness therefore never needs such a loop.
+Hashes only select candidates for a full equality test.
+
+There are finitely many windows at a fixed width and finitely many
+branches at each step. Testing even this subsequence of cuts suffices
+for termination without a fixed depth limit, assuming sufficient
+resources. A worker can donate untried siblings together with the
+prefix and their support domains. The receiving worker rebuilds the
+ancestor comparisons from that prefix. Exhaustion requires all workers
+and all pending branches to finish. Every positive answer from either
+representation is converted back to ordinary lattice order and checked
+by the solver's geometry and boundary rules before output.
+
+## Measurements
+
+The [case matrix](experiments/adaptive/cases.csv) specifies rule,
+displacement, period, left edge, solver width and optional W. The right
+edge is background. See the [experiment instructions](experiments/adaptive/README.md)
+for reproduction, control builds and differential tests.
+
+Runs used an Intel Core i7-12700 on Linux, GCC 16.2, C++20, `-O3
+-DNDEBUG -march=native`. Each timed process ran alone with 16 workers
+pinned to logical CPUs 0–15, the two hardware threads on each of eight
+performance cores. Timings include startup and table construction. Peak
+memory is process high-water RSS. The launcher contributes a floor of
+about 28 MiB. Preliminary runs that overlapped other searches are
+excluded. [Run metadata](experiments/adaptive/results/runs.json)
+records executable digests, affinity and address limits.
+
+### Life at 3c/8, with no bound on length
+
+These six [open searches](experiments/adaptive/results/deep.csv)
+ran to exhaustion. Each width is a limit on the complete physical
+envelope, including all eight phases. The two mirror conditions are
+separate questions. Unrestricted means both sides have a dead exterior,
+with no symmetry requirement. A smaller width fits in the same strip.
+The last column counts rows in the deepest prefix including the initial
+16 blanks. It measures where forward support died out in this run.
+
+| ID | Symmetry | Width | Seconds | Peak MiB | Choices | Last prefix |
+|---|---|---:|---:|---:|---:|---:|
+| d19 | unrestricted | 11 | 19.57 | 58.52 | 1,766,804,117 | 200 |
+| d17 | unrestricted | 12 | 242.74 | 105.40 | 19,961,580,720 | 255 |
+| d3 | odd | 21 | 136.87 | 63.97 | 12,632,627,373 | 240 |
+| d16 | odd | 23 | 1,805.42 | 119.16 | 150,317,260,184 | 318 |
+| d12 | even | 22 | 154.08 | 67.22 | 14,595,083,114 | 296 |
+| d18 | even | 24 | 1,876.23 | 122.50 | 160,098,649,054 | 310 |
+
+Each entry is one run with chronological projected rows and one-way
+support, before testing adjacent swaps. All six runs made **zero**
+repeated-window cuts. A repeated state is sufficient for a shortcut,
+but the useful work here came from rejecting prefixes that have no
+possible continuation before enough rows were chosen to form a loop.
+The width-24 worker process returned status 0 with `exhausted` and
+recorded its counters. The surrounding shell script reported a parse
+error after both results were written because it had been edited
+during the batch. Later batches read the complete script at startup.
+
+### Requiring common lower rows at 3c/8
+
+I [repeated four strips](experiments/adaptive/results/strong.csv)
+with the shared lower row test, two-way trimming on small targets
+and occasional changes of order. Each exhausted again. The multiplier
+is the earlier wall time divided by the new time, one run each.
+
+| ID | Seconds | Speedup | Peak MiB | Choices | Reordered | Last prefix |
+|---|---:|---:|---:|---:|---:|---:|
+| d19 | 10.82 | 1.81× | 71.41 | 172,458,599 | 4,555 | 197 |
+| d17 | 127.03 | 1.91× | 138.51 | 1,904,339,603 | 203,529 | 250 |
+| d3 | 73.05 | 1.87× | 86.51 | 1,193,189,485 | 100,015 | 236 |
+| d12 | 82.85 | 1.86× | 98.62 | 1,327,545,963 | 64,300 | 292 |
+
+At width 12, the number of choices fell by a factor of 10.5. More
+work per choice limited the time improvement. The cache of omitted
+predecessors also raised peak memory. Reordered counts include
+successful first decisions of a swapped pair. They are a small
+fraction of the choices here.
+
+### Independent refutations at widths 11 and 12
+
+The [standalone verifier](experiments/adaptive/verify_strip.cpp) uses a
+separate physical Life evaluator, no solver code, no reflection pruning
+and no elimination of intermediate row domains. It explores a larger
+tree and asks whether **any** nontrivial prefix survives to depth 512.
+Every finite ship would reach that depth, since a return can be padded
+with blanks indefinitely. A survivor would be inconclusive. All branches
+died well before the cutoff in both runs.
+
+| Width | Choices | Kept across all levels | Largest level | Last nonempty level | First empty level |
+|---|---:|---:|---:|---:|---:|
+| [11](experiments/adaptive/profiles/bg11.txt) | 3,327,334,778 | 897,916,528 | 26,028,847 at 44 | 2 at 200 | 201 |
+| [12](experiments/adaptive/profiles/bg12.txt) | 39,915,403,208 | 9,725,740,644 | 243,950,786 at 44 | 6 at 255 | 256 |
+
+In particular the deepest surviving levels agree with d19 and d17.
+The counts are prefixes, so several can share a final window. The
+original standalone runs split after three choices and took 83.67 s
+and 1,531.63 s. The last few top-level prefixes occupied much of the
+second run. The verifier now also splits large jobs during the search.
+With splitting, a repeat at width 11 took 62.72 s and matched every
+choice and survivor count at all depths.
+[Reproduction instructions](experiments/adaptive/README.md#standalone-all-length-checks)
+include how to compare every depth count across schedules.
+
+### Period seven with no length bound
+
+The [HighLife catalogue](https://mail.conwaylife.com/wiki/OCA%3AHighLife)
+identifies c/7 and 3c/7 as speeds missing from its list of elementary
+ships. I used that as a reason to try the two searches in B36/S23.
+Each [run](experiments/adaptive/results/deep.csv) exhausted with zero
+loop cuts. The Life cases test the same transfer code under a different
+birth rule. The last prefix includes 14 initial blank rows.
+
+| ID | Rule | Speed | Symmetry | Width | Seconds | Peak MiB | Choices | Last prefix |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| d42 | B36/S23 | c/7 | unrestricted | 8 | 6.77 | 29.29 | 339,207,561 | 237 |
+| d43 | B36/S23 | c/7 | unrestricted | 9 | 253.04 | 57.48 | 9,387,817,003 | 305 |
+| d34 | B36/S23 | 3c/7 | unrestricted | 12 | 6.20 | 90.18 | 511,695,227 | 172 |
+| d35 | B36/S23 | 3c/7 | unrestricted | 13 | 76.05 | 96.24 | 4,669,832,406 | 298 |
+| d38 | B36/S23 | 3c/7 | odd | 23 | 51.52 | 98.68 | 4,287,627,008 | 328 |
+| d39 | B36/S23 | 3c/7 | even | 24 | 52.00 | 99.16 | 4,422,022,943 | 280 |
+| d11 | B3/S23 | 3c/7 | unrestricted | 13 | 21.87 | 96.00 | 1,263,853,794 | 214 |
+| d28 | B3/S23 | 3c/7 | unrestricted | 14 | 189.32 | 107.27 | 8,888,762,473 | 229 |
+
+The c/7 runs carry the extra conditional lower rows. The 3c/7 runs
+keep four explicit lists, apply two-way support on the first link to
+small targets and use chronological order. Each timing is one run.
+At c/7 the extra bit from 8 to 9 increased the number of choices by
+27.7×. The absence results are specific to the tested strips.
+
+The [standalone HighLife check](experiments/adaptive/profiles/high1c7_bg8.txt)
+at c/7 width 8 took 27.75 s and tried 4,642,918,306 choices. Its
+largest level held 65,191,117 prefixes at depth 35. Six prefixes
+survived to depth 243 and none to 244. The main solver's extra
+lower-row constraints stopped it six rows earlier, giving the same
+answer. The separate enumerator also tries both mirror orientations.
+At [3c/7 width 12](experiments/adaptive/profiles/high3c7_bg12.txt)
+the standalone run took 69.26 s. Of 1,175,768,196 choices, 347,863,849
+survived one step. The largest level had 13,678,512 prefixes at depth
+40, and the last 22 prefixes at depth 172 had no successor. This
+agrees with the last surviving level of d34.
+
+### Odd HighLife at 3c/7
+
+The [width-27 run](experiments/adaptive/profiles/high3c7_odd27.jsonl)
+**exhausted the strip at all lengths**. It covered all 190 supported
+first rows in 32 disjoint parts on the same 16 workers, one part at a
+time. The initial 14 blank rows and first nonzero row fix the origin.
+With displacement 3 and period 7 the phase and spatial origins can
+place any first activity there. Only the next choice list is partitioned.
+Taking the union therefore covers every possible completion. No loop
+test fired and the run had no depth cutoff.
+
+| Physical width | Solver width | Choices | Survived one step | Longest prefix | Seconds | Peak MiB |
+|---:|---:|---:|---:|---:|---:|---:|
+| [21](experiments/adaptive/profiles/high3c7_odd21.jsonl) | 13 | 526,227,284 | 211,660,792 | 241 | 5.86 | 54.13 |
+| 23 | 14 | 4,287,627,008 | 1,572,731,204 | 328 | 51.52 | 98.68 |
+| 25 | 15 | 34,682,169,899 | 11,529,616,862 | 450 | 554.74 | 112.68 |
+| 27 | 16 | 317,611,421,399 | 95,763,210,274 | 488 | 5,551.29 | 127.42 |
+
+All four searches exhausted without a return. Widths 21 and 27 sum
+the wall times of every completed part including startup, and use
+the largest single peak RSS. An earlier interrupted attempt at 27
+is excluded. Widths 23 and 25 are single-process runs from before
+the arithmetic changes. Width 27 used the faster middle matrices
+and the single-X filter. The multiple-X filter came later.
+The four-part width-21 search matched the single-process choice
+count, survivor count and depth exactly.
+
+At width 27 the search averaged **57.21 million choices/s** and
+rejected 69.85% of them immediately. The number of choices increased
+by factors of 8.15, 8.09 and 9.16 with each additional independent bit.
+The median part took 4.92 seconds, while the slowest took 1,229 seconds.
+The [launcher](experiments/adaptive/README.md#running-and-monitoring-from-a-terminal)
+therefore saves work within a part, including the active branches of
+each worker. It records each prefix and the first member of its untried
+suffix. Width 29 has no completed measurement here.
+
+**Filtering the inverse earlier.** In a separate test I replayed
+64 deterministic searches starting at offsets in the width-27 root
+list. Each stopped at 5.2 million choices or the end of its list.
+The median of three runs went from 57.23 to 60.42 million choices/s
+when I enabled the multiple-X filter. Both versions tried 266,082,814
+choices, retained 51,561,565 and matched each decision checksum.
+The per-search cap gives less weight to the large subtrees that
+dominate the exhaustive run.
+
+**Timing complete parts.** I reran six disjoint parts of width 27
+with the final launcher binary and an arithmetic control. The
+control uses the earlier scalar join and omits the right-side
+shortcuts. It uses the same search, table layout and work sharing.
+I chose parts 1, 30, 17, 6, 8 and 28 (zero-based) for short runtimes.
+I alternated which build ran first and reversed the order of the
+parts for the second pass. Every pass matched the archived counts
+and maximum depth of each part. Each build tried 2,497,372,769
+choices and kept 786,608,325 per pass.
+
+| [Build](experiments/adaptive/profiles/high3c7_odd27_transfer.csv) | First pass (s) | Reversed (s) | Million choices/s |
+|---|---:|---:|---:|
+| Earlier arithmetic | 50.128 | 50.113 | 49.83 |
+| Final launcher | 43.743 | 43.775 | 57.07 |
+
+This is **14.5% more throughput** or 12.7% less time on the subset.
+The six parts took 44.193 s during the complete width-27 run, which
+already included most of the arithmetic changes. The final build's
+43.759 s average improves on that observation by about 1%. This
+smaller comparison includes changes to the launcher and normal
+timing variation. Each part here finished before the first scheduled
+checkpoint. No whole-run speedup is inferred from these samples.
+
+I tested pauses against the uninterrupted search. At width 23 the
+launcher saved 401 branches inside its first part, restarted and
+matched all 4,287,627,008 choices, the survivor count and maximum
+depth of d38. At width 27 a one-second checkpoint interval forced
+11 restarts in part 1 (zero-based). The run matched all 661,483,382
+choices. To exercise a deeper restart, I also took the first 250
+rows of the longest recorded prefix and searched from its next
+choice onward. The interrupted and continuous searches both tried
+256,226,013 choices, kept 75,530,365 and reached 488 rows.
+
+The [width-27 partial](experiments/adaptive/profiles/high3c7_odd27.rle)
+has phase heights 70, 70, 69, 70, 69, 70 and 70. The solver's montage
+height is the largest of these. The [width-21 partial](experiments/adaptive/profiles/high3c7_odd21.rle)
+has 34 full groups of seven plus three rows, so its montage height is
+35. A reported height of 70 is consistent with 488 rows and does
+not determine the precise cut. The audit checks every equation
+whose three inputs are present, including births outside the strip.
+Unknown cells at the cut prevent treating either partial as a ship.
+
+### Unbounded Life comparisons
+
+These are [three trials per mode](experiments/adaptive/results/open.csv),
+alternating which solver goes first. The reference is `aef9f05` with
+`--boundary-rows 3 --boundary-gap 3`. The new policy selected rolling
+rows in all eight cases. Times and peak RSS are medians. Widths below
+are physical envelope limits. The period-eight speed 2c/8 includes c/4.
+
+| ID | Speed | Symmetry | Width | Reference s | Adaptive s | Speedup | Reference MiB | Adaptive MiB |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| o1 | c/8 | odd | 11 | 71.85 | 0.1312 | 547.7× | 1,722 | 28 |
+| o2 | 3c/8 | odd | 17 | 22.08 | 0.5097 | 43.3× | 721 | 36 |
+| o3 | 2c/7 | odd | 15 | 41.45 | 0.8708 | 47.6× | 1,038 | 28 |
+| o4 | c/7 | odd | 13 | 114.26 | 0.6962 | 164.1× | 1,493 | 28 |
+| o5 | c/8 | even | 12 | 53.77 | 0.1164 | 461.8× | 2,201 | 28 |
+| o6 | 2c/8 | even | 14 | 88.42 | 0.4335 | 204.0× | 2,441 | 28 |
+| o7 | 3c/8 | odd | 19 | 134.32 | 15.8631 | 8.5× | 3,102 | 28 |
+| o8 | c/8 | odd | 13 | memory cap | 3.8858 | — | 11,773 | 28 |
+
+Both programs exhausted o1–o7. The new search also exhausted o8. At
+o8 the reference reached its 7 GiB soft cap during a block and stopped
+at W=47 in every trial. The high-water mark shows how far a single
+block could overshoot. The reference gave no decision on this case.
+
+### What to remember between phases
+
+The [controlled runs](experiments/adaptive/results/support.csv) hold the
+row order, output handling and task splitting fixed. `ring` checks
+ordinary forward support. `one_step` also joins the two changed links
+and asks for a predecessor of N. `rows` additionally saves the
+conditional pairs until the next time step. All 72 runs exhausted.
+The entries are millions of candidate row choices, followed by median
+wall seconds in parentheses.
+
+| ID | Ordinary cycle | Local join | Retained pairs |
+|---|---:|---:|---:|
+| o1 | 78.36 (0.376) | 16.01 (0.174) | 9.83 (0.130) |
+| o2 | 96.16 (0.967) | 26.14 (0.619) | 19.65 (0.507) |
+| o3 | 170.91 (1.355) | 55.07 (1.139) | 42.20 (0.870) |
+| o4 | 299.35 (1.868) | 66.31 (1.000) | 43.03 (0.690) |
+| o5 | 65.18 (0.324) | 13.63 (0.150) | 8.64 (0.118) |
+| o6 | 138.93 (0.919) | 36.64 (0.540) | 26.54 (0.433) |
+| o7 | 1,068.30 (15.814) | 1,068.30 (15.834) | 1,068.30 (15.841) |
+| o8 | 2,699.36 (15.101) | 457.15 (6.242) | 267.69 (3.882) |
+
+The gain at o8 is 10.1× in choices and 3.9× in time. The stronger test
+costs more per choice. The o7 control has ten free bits, so all three
+builds use exactly the same projected cycle. Its work counts agree
+down to the last choice.
+
+### Scheduling an exact ending
+
+In the [closing comparison](experiments/adaptive/results/closing.csv)
+all three methods have the position-dependent row tables. The control
+`at_zero` lets the DFS choose every free row. The control `always`
+attempts to close at every eligible cut with the same 96-unit budget.
+The third column of times uses sampled replay. Each entry is a median
+of three bounded negative decisions in seconds.
+
+| ID | Speed | W | At zero | Always | Adaptive |
+|---|---|---:|---:|---:|---:|
+| b1 | 2c/7 | 51 | 1.155 | 1.118 | 0.983 |
+| b2 | 2c/7 | 50 | 0.095 | 0.076 | 0.077 |
+| b3 | 3c/7 | 71 | 0.809 | 1.523 | 0.812 |
+| b4 | c/8 | 65 | 1.160 | 1.232 | 1.195 |
+| b5 | c/7 | 85 | 0.320 | 0.351 | 0.323 |
+| b6 | 3c/8 | 63 | 0.794 | 1.254 | 0.822 |
+| q1 | 2c/7 | 72 | 1.520 | 1.668 | 1.522 |
+| q14 | 3c/8 | 85 | 0.448 | 0.514 | 0.451 |
+
+A smaller tree can still take longer. At b3 eager closing cut choices
+from 39.32 million to 33.61 million, yet took 88% longer. The adaptive
+workers skipped 3.79 million optional attempts there. At b1 they saved
+about 15% in time compared with waiting for zero. They lost about 3.5%
+on b6. The evidence here favors a conservative policy. Most of the
+speedup over the original reference in the open tests comes from
+changing what is propagated, since those searches have no closing
+distance at all.

@@ -1,8 +1,10 @@
 """End-to-end tests for joint extensions and small rolling cuts."""
 
 import json
+import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -190,7 +192,83 @@ def terminal():
                         options=("--probe-returns", "3", "--rolling-cover", "1", "--return-strip", "2"))
     require(data["reason"] == "exhausted" and "Terminal cut " in log, data)
 
+    # First bounds independently enumerated on whole physical boards.
+    # These cover all three nontrivial p7 velocities and an unreduced
+    # period-eight example with two subtiles.
+    for rule, geom, edge, width, first in [
+        ("B346/S125678", "3c7-f2b", "odd", 6, 63),
+        ("B358/S03478", "2c7-f2b", "even", 7, 61),
+        ("B357/S017", "c7-f2b", "even", 7, 76),
+        ("B34/S346", "c8-f2b", "odd", 6, 68),
+        ("B37/S014568", "2c8-f2b", "odd", 6, 38),
+        ("B3457/S12456", "2c8-f2b", "bg", 8, 36),
+        ("B2e3ai4r5i/S2ace3ejnq4ij", "3c8-f2b", "odd", 5, 55),
+    ]:
+        for engine in ("rows", "slices"):
+            for goal in (first - 1, first):
+                data, _ = bounded(rule, geom, width, edge, goal, None,
+                                  workers=3 if goal == first else 1, options=(f"--adaptive-returns={engine}",))
+                require(data["return_engine"] == engine, data)
+                if goal < first:
+                    require(data["reason"] in ("bounded", "exhausted"), data)
+                else:
+                    require(data["reason"] == "completion" and data["w_position"] == first, data)
+
+    # More than 32 rows of old history above this 8-row ending. Several
+    # parents disappear at every step, so following old indices after
+    # compacting the reconstruction links would lose the witness.
+    data, log = bounded("B357/S017", "c7-f2b", 7, "even", 76, 8, options=("--adaptive-returns=slices",))
+    require(data["reason"] == "completion" and data["w_position"] == 76, data)
+    require("mode layered" in log and "Terminal trace " in log, log)
+
+    # The T's first return lies just beyond the old prefix. Force a
+    # four-bit phase at a layered cut and consult the actual two-column
+    # contexts to its left. Padding still has to reconstruct the T.
+    data, log = bounded("B2e3ai4r5i/S2ace3ejnq4ij", "3c8-f2b", 5, "odd", 90, 25,
+                        options=("--adaptive-returns=slices", "--phase-progress"))
+    require(data["reason"] == "completion" and data["w_position"] == 55, data)
+    require("mode layered" in log and re.search(r"Terminal contexts .* avoided [1-9]\d* depth 2", log), log)
+
+    # Exercise both wide phase products with a known witness. The
+    # diagonal case first exceeds the factor size limit, then retries
+    # on the still-intact frontier and recovers the glider.
+    for rule, geom, edge, width, goal, span in [
+        ("B346/S125678", "3c7-f2b", "odd", 6, 63, 28),
+        ("B3457/S12456", "2c8-f2b", "bg", 8, 36, 32),
+    ]:
+        data, log = bounded(rule, geom, width, edge, goal, span, options=("--adaptive-returns=slices",))
+        require(data["reason"] == "completion" and data["w_position"] == goal, data)
+        require(f" free {span} target " in log and "exceeded limits" not in log, log)
+        require("mode shared" in log and re.search(r"Terminal contexts .* depth 2", log), log)
+    data, log = bounded("B3/S23", "c4d-f2b", 6, "bg", 25, 16, options=("--adaptive-returns=slices",))
+    require(data["reason"] == "completion" and data["w_position"] == 24, data)
+    require("exceeded limits" in log and " free 14 target 50" in log, log)
+
+    for rule, geom, width, expected in [
+        ("B2/S458", "c2-f2b", 6, "exhausted"),
+        ("B2568/S4567", "c3-f2b", 6, "exhausted"),
+        ("B24567/S568", "c3-f2b", 7, "completion"),
+    ]:
+        data, _ = bounded(rule, geom, width, "odd", None, None, options=("--adaptive-returns=rows",))
+        require(data["reason"] == expected and data["exhausted"] == (expected == "exhausted"), data)
+    data, _ = bounded("B3/S23", "c8-f2b", 5, "odd", None, None, options=("--adaptive-returns",))
+    require(data["return_engine"] == "rows" and data["reason"] == "exhausted" and data["deepest_prefix"] > 16, data)
+    data, _ = bounded("B3/S23", "c8-f2b", 5, "odd", 32, None, options=("--adaptive-returns",))
+    require(data["reason"] == "bounded" and not data["exhausted"], data)
+    data, _ = bounded("B3/S23", "c8-f2b", 5, "odd", None, None, options=("--adaptive-returns", "--max-memory", "1"))
+    require(data["reason"] == "memory_cap" and not data["exhausted"], data)
+    data, log = bounded("B357/S017", "c7-f2b", 7, "even", None, None, options=("--adaptive-returns=slices",))
+    require(data["reason"] == "completion" and "Terminal work " in log, data)
+    require(0 < data["no_return_through_w_position"] < data["w_position"], data)
+    data, _ = bounded("B3/S23", "c4d-f2b", 6, "bg", 24, None, options=("--adaptive-returns",))
+    require(data["return_engine"] == "slices" and data["reason"] == "completion", data)
+
     for args in [["--return-by", "0"], ["--terminal-rows", "3"], ["--return-by", "15", "--terminal-rows", "13"],
+                 ["--adaptive-returns=rows", "--probe-returns", "1"],
+                 ["--adaptive-returns=slices", "--return-by", "25", "--terminal-rows", "17"],
+                 ["--adaptive-returns=rows", "--terminal-rows", "2"], ["--adaptive-returns", "--save", "final"],
+                 ["--adaptive-returns=rows", "--left-edge", "gse"], ["--adaptive-returns", "--halts", "w_pos:15"],
+                 ["--adaptive-returns=invalid"], ["--adaptive-returns", "--rule", "B0/S23"],
                  ["--probe-returns", "0"], ["--probe-returns", "3", "--right-edge", "odd"],
                  ["--probe-returns", "1", "--save", "final"],
                  ["--return-by", "20", "--rule", "B0/S23"], ["--return-by", "20", "--halts", "w_pos:20"],
@@ -206,11 +284,39 @@ def terminal():
         require(result.returncode == 2, geom)
 
 
+def interruptions():
+    if os.name != "posix":
+        return
+    for engine, marker, extra in [
+        ("rows", "row cycles:", []),
+        ("slices", "Terminal cut ", ["--return-by", "64"]),
+    ]:
+        dest = root / f"stop-{engine}.json"
+        cmd = [binary, "llsss", "--rule", "B3/S23", "--left-edge", "odd", "--threads", "3",
+               "--phase-timings", "--status-output", dest, "--max-memory", "512MiB",
+               f"--adaptive-returns={engine}", *extra, "c8-f2b", "@bg(10)"]
+        with subprocess.Popen(cmd, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+            try:
+                for line in proc.stdout:
+                    if marker in line:
+                        proc.send_signal(signal.SIGINT)
+                        break
+                output, _ = proc.communicate(timeout=30)
+                require(proc.returncode == 130, (cmd, proc.returncode, output[-500:]))
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+        data = json.loads(dest.read_text())
+        require(data["reason"] == "interrupted" and data["checkpoint"] is None, data)
+        require(not data["exhausted"] and not data["completion"] and "no_return_through_w_position" not in data, data)
+
+
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
     equivalence()
     completions()
     checkpoints()
     terminal()
+    interruptions()
     invalid_arguments()
     print("Boundary search regression passed")

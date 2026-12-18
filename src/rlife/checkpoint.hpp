@@ -2,6 +2,11 @@
 
 #include "solver.hpp"
 
+#if defined(__unix__) || defined(__APPLE__)
+#include <cerrno>
+#include <unistd.h>
+#endif
+
 namespace rlife::llsss {
 
 inline constexpr std::array<std::uint8_t, 16> checkpoint_magic_ = {
@@ -187,15 +192,20 @@ private:
   std::uint64_t checksum_ = 14695981039346656037ULL;
 };
 
-inline volatile std::sig_atomic_t checkpoint_interrupt_requested_ = 0;
-
 inline void checkpoint_interrupt_handler_(int) {
-  std::cerr << "Interrupt requested. Will exit after completing the current row." << std::endl;
-  checkpoint_interrupt_requested_ = 1;
+  checkpoint_interrupt_flag.test_and_set(std::memory_order_relaxed);
+#if defined(__unix__) || defined(__APPLE__)
+  // A worker may already hold a stream lock when it receives SIGINT.
+  const auto saved_errno = errno;
+  constexpr char message[] = "Interrupt requested. Will exit at the next safe point.\n";
+  const auto written = ::write(STDERR_FILENO, message, sizeof(message) - 1);
+  (void)written;
+  errno = saved_errno;
+#endif
 }
 
 inline void install_checkpoint_interrupt_handler() {
-  checkpoint_interrupt_requested_ = 0;
+  checkpoint_interrupt_flag.clear(std::memory_order_relaxed);
   if(std::signal(SIGINT, checkpoint_interrupt_handler_) == SIG_ERR)
     throw std::runtime_error("cannot install Ctrl-C handler");
 }
@@ -610,7 +620,13 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
     output << ",\n  \"return_by_w_position\": " << options_.return_by;
   if(options_.probe_returns)
     output << ",\n  \"probe_interval\": " << options_.probe_returns;
-  if(options_.return_by || options_.probe_returns)
+  if(options_.return_plan != ReturnPlan::Fixed)
+    output << ",\n  \"return_engine\": \"" << (use_row_cycle_ ? "rows" : "slices") << "\"";
+  if(use_row_cycle_)
+    output << ",\n  \"deepest_prefix\": " << deepest_prefix_;
+  if(confirmed_through_)
+    output << ",\n  \"no_return_through_w_position\": " << confirmed_through_;
+  if(options_.terminal_search())
     output << ",\n  \"frontier_height\": " << (slices_.empty() ? height_ : slices_.front().depth());
   output << ",\n  \"checkpoint\": ";
   if(last_checkpoint_height_ == height_) {
@@ -649,6 +665,10 @@ inline int Solver::finish(int status, std::string_view reason) {
 }
 
 inline int Solver::finish_interrupted() {
+  if(use_row_cycle_) {
+    std::cout << "row search interrupted, exiting without checkpoint\n";
+    return finish(130, "interrupted");
+  }
   if(options_.partition_constraint.has_value()) {
     std::cout << "interrupt requested before the pending partition restriction was applied; exiting without checkpoint\n";
     write_status("interrupted", 130);
