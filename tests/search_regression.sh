@@ -70,6 +70,37 @@ run_tiny_edge() {
     "$geometry" '@bg(3)' >"$stdout_file" 2>"$stderr_file"
 }
 
+# The full width includes the reflected half. Only the solver adds padding.
+run_with_timeout "$binary" llsss --symmetry odd --adaptive-returns --return-by 8 3c8-w27 \
+  >"$test_tmp/compact.out" 2>"$test_tmp/compact.err"
+grep -Fq 'width=16 left_edge=odd' "$test_tmp/compact.out"
+
+for invalid in c4-w0 c4-w5hd c4d-w5 c4d-w0hd c4-w6; do
+  if "$binary" llsss --symmetry odd --return-by 8 "$invalid" >"$test_tmp/invalid.out" 2>&1; then
+    echo "invalid search accepted: $invalid" >&2
+    exit 1
+  fi
+done
+
+# Three and four half diagonals occupy the same padded columns. Only
+# four can contain the glider. Exercise each parity with and without a glide.
+check_width() {
+  local expected=$1
+  shift
+  run_with_timeout "$binary" llsss --adaptive-returns="$engine" --threads 2 \
+    --status-output "$test_tmp/width.json" "$@" >"$test_tmp/width.out" 2>"$test_tmp/width.err"
+  grep -Eq "\"reason\": \"($expected)\"" "$test_tmp/width.json"
+}
+for engine in rows slices; do
+  check_width 'bounded|exhausted' --return-by 24 c4d-w3hd
+  check_width completion --return-by 24 c4d-w4hd
+  check_width completion --return-by 24 c4d-w5hd
+  check_width 'bounded|exhausted' --return-by 24 --symmetry gse c4d-w2hd
+  check_width completion --return-by 24 --symmetry gse c4d-w6hd
+  check_width 'bounded|exhausted' --return-by 19 --symmetry gso --rule B2ce3ai/S1ce2an3a4a 2c6d-w3hd
+  check_width completion --return-by 19 --symmetry gso --rule B2ce3ai/S1ce2an3a4a 2c6d-w7hd
+done
+
 if [[ $mode == smoke ]]; then
   run_search c3d-f2b 7 "$test_tmp/diagonal.out" "$test_tmp/diagonal.err"
   grep -Fq 'search exhausted at flattened depth 16 (w_pos 8[0])' "$test_tmp/diagonal.out"

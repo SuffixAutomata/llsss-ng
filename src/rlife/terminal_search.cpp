@@ -620,6 +620,13 @@ template <class Plan> struct Solver::TerminalSearch {
     std::vector<Item> from{{Plan::zero_column, 0, 0, 0, 0}};
     for(auto j = n - 1; j > 0; --j) {
       auto fresh = layer(j - 1, from);
+      if(s.trim_diagonal_ && j + 2 == n) {
+        unsigned forbidden = 0;
+        for(unsigned r = 0; r < rows; ++r)
+          if(s.clipped_row(h + r))
+            forbidden |= 1U << r;
+        std::erase_if(fresh, [&](const Item& item) { return item.column & forbidden; });
+      }
       if(fresh.empty())
         return std::nullopt;
       if constexpr(Compact)
@@ -784,7 +791,8 @@ template <class Plan> struct Solver::TerminalSearch {
   std::optional<Board> run() {
     // Large right frontiers make the table of distinct spatial histories
     // expensive. This heuristic changes only the execution strategy.
-    const bool share = h - start <= 32 && s.slices_[n - 2].leaf_count() <= 5000;
+    // A clipped column makes the join position dependent.
+    const bool share = !s.trim_diagonal_ && h - start <= 32 && s.slices_[n - 2].leaf_count() <= 5000;
     if(s.options_.phase_timings)
       std::cerr << "Terminal cut " << h << " free " << rows << " target " << h + rows + start
                 << " mode " << (share ? "shared" : "layered") << '\n';
@@ -818,6 +826,8 @@ void Solver::finalize_terminal(Board& result, std::size_t limit) const {
   for(std::size_t i = 0; i + 1 < n; ++i) {
     for(std::size_t j = 0; j < result.size(); ++j) {
       const auto& row = result[j];
+      if(i + 2 == n && clipped_row(j) && row[i])
+        throw std::logic_error("terminal completion exceeds diagonal width");
       const auto label = (row[i] << 2) | (row[i + 1] << 1) | row[i + 2];
       if(!(geometry_acceptance_.interior_mask(path.data(), j) & (1U << label)))
         throw std::logic_error("terminal completion violates a CA equation");

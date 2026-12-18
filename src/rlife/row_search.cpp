@@ -10,7 +10,7 @@ void Solver::select_return_plan(std::size_t width) {
   const bool lattice = geometry_.diagonal() || rows::glide(left);
   const bool geometry_ok = geometry_.period <= rows::Order::max_period &&
     geometry_.displacement > 0 && geometry_.displacement < geometry_.period && options_.right_edge == EdgeMode::Background;
-  const auto bits = lattice ? rows::LatticeOrder::width(geometry_, left, width) :
+  const auto bits = lattice ? rows::LatticeOrder::width(geometry_, left, width, trim_diagonal_) :
     (width > rows::left_padding(left) + 2 ? width - rows::left_padding(left) - 2 : 0);
   const bool supported = geometry_ok && bits &&
     (bits + rows::glide(left) <= rows::Table<1>::max_bits ||
@@ -27,7 +27,7 @@ void Solver::select_return_plan(std::size_t width) {
     const auto k = static_cast<unsigned>(geometry_.displacement);
     const auto h = static_cast<std::size_t>(options_.return_by) * geometry_.subtile_count;
     if(lattice)
-      use_row_cycle_ = rows::LatticeOrder(geometry_, left, width).prefer_rows(h);
+      use_row_cycle_ = rows::LatticeOrder(geometry_, left, width, trim_diagonal_).prefer_rows(h);
     else
       use_row_cycle_ = p >= 7 && (!h || (h >= 12 * p && bits <= 12) || bits <= std::min(9U, 6 + k) ||
                                 (h >= 10 * p && bits <= 9));
@@ -37,7 +37,7 @@ void Solver::select_return_plan(std::size_t width) {
 int Solver::search_row_cycles() {
   std::optional<rows::LatticeOrder> lattice;
   if(geometry_.diagonal() || rows::glide(options_.left_edge))
-    lattice.emplace(geometry_, options_.left_edge, width_);
+    lattice.emplace(geometry_, options_.left_edge, width_, trim_diagonal_);
   const auto pad = lattice ? 0U : rows::left_padding(options_.left_edge);
   const auto bits = lattice ? lattice->live_bits[0] : static_cast<unsigned>(width_ - 2 - pad);
   const auto start = geometry_.short_window();

@@ -1,18 +1,18 @@
 # LLSSS spaceship search
 
 Run from the repository root with a C++20 compiler and OpenMP. Edit the first
-line to set the rule, speed, symmetry, solver width and worker count.
+line to set the rule, speed, symmetry, full width and worker count.
 
 ```sh
-rule='B3/S23' speed=3c8-f2b symmetry=odd N=11 threads=16
+rule='B3/S23' search=3c8-w27 symmetry=odd threads=16
 make -j8 && ./rlife llsss --adaptive-returns --threads "$threads" --phase-progress \
-  --rule "$rule" --symmetry "$symmetry" "$speed" "@bg($N)"
+  --rule "$rule" --symmetry "$symmetry" "$search"
 ```
 
 `--adaptive-returns` automatically selects the engine to find one ship at
 any length. Use a B/S or Hensel rule with a stable blank background.
-For speed Kc/P use `KcP-f2b` orthogonally or
-`KcPd-f2b` diagonally. Omit K when it equals one, as in `c4d-f2b`.
+For speed Kc/P, use `KcP-wD` for orthogonal motion or `KcPd-wDhd` for
+diagonal motion. Omit K when it equals one, as in `c4d-w8hd`.
 
 ## Long searches
 
@@ -23,7 +23,7 @@ above the soft memory cap for a sweep, a split and checkpoint I/O.
 ```sh
 python3 scripts/rlife_manager.py start runs/ship --max-memory 7GiB -- \
   --adaptive-returns --threads "$threads" --phase-progress \
-  --rule "$rule" --symmetry "$symmetry" "$speed" "@bg($N)"
+  --rule "$rule" --symmetry "$symmetry" "$search"
 ```
 
 Press **Ctrl+C** once and wait for `state=paused`. The manager also saves
@@ -43,21 +43,26 @@ for storage options and how the two engines split work.
 
 ## Width and symmetry
 
-Let **D** be the full width across all phases, including the reflected half.
-Count columns for orthogonal motion or consecutive `x−y` values for diagonal
-motion. **N** includes padding. The example above searches Life at 3c/8 with
-odd symmetry and D = 17.
+**D** is the maximum full physical width across all phases, including
+the reflected half. The solver handles padding and symmetry internally.
+For example, `3c8-w27` with odd symmetry allows 27 columns, with 14
+columns from the mirror axis through the right edge.
 
-| `symmetry` | Orthogonal N | Diagonal N |
-|---|---:|---:|
-| `asymmetric` (no symmetry required) | D + 4 | D/2 + 4 |
-| `odd` (mirror through cells) | (D + 1)/2 + 2 | (D + 3)/4 + 2 |
-| `even` (mirror between cells) | D/2 + 3 | unsupported |
-| `gso` (odd glide) | (D + 1)/2 + 2 | (D + 3)/4 + 2 |
-| `gse` (even glide) | D/2 + 3 | D/4 + 3 |
+For diagonal motion, `hd` means **half diagonal**. Count consecutive
+`x−y` values, including both endpoints. For example, `c4d-w5hd` allows
+five values such as −2 through 2. The solver enforces this limit without
+rounding up to the next pair of diagonals.
 
-Use an integer N. Rounding up admits wider ships. Glides require even P
-and even K, except diagonal `gse`, which requires even P and odd K.
+| `symmetry` | Orthogonal D | Diagonal D |
+|---|---|---|
+| `asymmetric` (no symmetry required) | any positive | any positive |
+| `odd` (mirror through cells) | odd | odd |
+| `even` (mirror between cells) | even | unsupported |
+| `gso` (odd glide) | odd | odd |
+| `gse` (even glide) | even | even |
+
+Glides require even P and even K, except diagonal `gse`, which requires
+even P and odd K.
 
 The automatic setting can use rolling rows for diagonal motion and both
 kinds of glide. To require that engine, use `--adaptive-returns=rows`.
@@ -65,7 +70,7 @@ This example finds the Life glider at its first return, W = 24.
 
 ```sh
 ./rlife llsss --adaptive-returns=rows --threads 4 --rule B3/S23 --symmetry gse \
-  --return-by 24 --partial-output glider.rle c4d-f2b '@bg(5)'
+  --return-by 24 --partial-output glider.rle c4d-w8hd
 ```
 
 For [diagonal and glide rows](ADAPTIVE_SEARCH.md#diagonal-and-glide-rows)
@@ -79,7 +84,7 @@ an odd mirror-symmetric c/4 ship also satisfies 2c/8 odd glide.
 
 ## Search options
 
-Add flags before `"$speed"` for a direct `./rlife llsss` run.
+Add flags before `"$search"` for a direct `./rlife llsss` run.
 
 | Flag | Effect |
 |---|---|

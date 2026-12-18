@@ -344,10 +344,15 @@ inline std::uint64_t parse_memory_size(std::string text) {
 
 inline void print_help(std::ostream& out) {
   out <<
-    R"(rlife llsss [options] <geometry> <start>
+    R"(rlife llsss [options] <search>
 
 Fixed-width spaceship search using rolling rows or two-column slice trees.
 
+  <search>                   KcP-wD (3c8-w27) or KcPd-wDhd (c4d-w8hd)
+                             D counts full columns or consecutive x-y values
+                             across all phases and both halves. Omit K for 1.
+
+Alternatively supply <geometry> <start> with a padded logical width.
   <geometry>                 c4-f2b, 2c5-f2b, c5d-f2b, ...
   <start>                    @bg(W), @bg:W, an RLE file, or an ASCII grid
 
@@ -364,7 +369,7 @@ Fixed-width spaceship search using rolling rows or two-column slice trees.
   --save MODE                none, pause, final, or every:N (adaptive default: none, otherwise pause)
   --savedir DIRECTORY        save under DIRECTORY (default: saves/)
   --search-name NAME         persistent search identity (default: save)
-  --load FILE                resume a checkpoint; geometry/start may be omitted
+  --load FILE                resume a checkpoint; search may be omitted
   --partials MODE            none, final, default, or every:N (default: final)
   --partial-output FILE      write RLE partials/completions to FILE
   --dump-slice-stats FILE    append per-height succinct-slice statistics
@@ -377,8 +382,8 @@ Fixed-width spaceship search using rolling rows or two-column slice trees.
   --boundary-gap N           also test future rows N levels away (default: off)
   --rolling-cover N          compare small rolling windows every N tiles (default: off)
   --return-strip N           precompute possible returns on 2 or 3 edge columns
-  --return-by N              find any completion by W position N from @bg
-  --probe-returns N          try an early completion every N W tiles from @bg
+  --return-by N              find any completion by W position N from a blank start
+  --probe-returns N          try an early completion every N W tiles from a blank start
   --adaptive-returns         adapt the search for one ship, optionally with --return-by
                              use =rows or =slices to select the algorithm
                              diagonal and glide rows allow 0 < k < p <= 8,
@@ -389,15 +394,15 @@ Fixed-width spaceship search using rolling rows or two-column slice trees.
   -h, --help                 show this help
 
 Symmetric edges are checked for compatibility with the selected lattice and
-velocity. RLE/ASCII input rows are flattened logical-U lattice subtiles;
-@bg(W) needs no conversion.
+velocity. Odd and gso require odd D, even and gse require even D.
+RLE/ASCII input rows are flattened logical-U lattice subtiles.
 The ordinary row search stores no join endpoints or join DAG.
 )";
 }
 
 inline Options parse_cli(int argc, char** argv) {
   if(argc < 2) {
-    throw std::runtime_error("usage: rlife llsss [options] <geometry> <start>");
+    throw std::runtime_error("usage: rlife llsss [options] <search>");
   }
   int index = 1;
   if(std::string(argv[index++]) != "llsss") {
@@ -618,12 +623,8 @@ inline Options parse_cli(int argc, char** argv) {
     }
   }
 
-  if(options.loadfile.empty() && positional.size() != 2) {
-    throw std::runtime_error("expected exactly <geometry> <start>");
-  }
-  if(!options.loadfile.empty() && positional.size() != 0 && positional.size() != 2) {
-    throw std::runtime_error("with --load, omit <geometry> <start> or supply both for validation");
-  }
+  if((options.loadfile.empty() && positional.empty()) || positional.size() > 2)
+    throw std::runtime_error("expected KcP-wD, KcPd-wDhd, or <geometry> <start>");
   // The convenience option describes at most one symmetry boundary.  Direct
   // edge options are independent and override it regardless of CLI order.
   if(symmetry_edge.has_value()) {
@@ -636,7 +637,7 @@ inline Options parse_cli(int argc, char** argv) {
     options.right_edge = *explicit_right_edge;
   if(!positional.empty()) {
     options.geometry = positional[0];
-    options.start = positional[1];
+    options.start = positional.size() == 1 ? "@bg" : positional[1];
     options.explicitly_set.insert("geometry");
     options.explicitly_set.insert("start");
   }
@@ -719,7 +720,12 @@ public:
     }
     if(options_.checkpoint_seconds && (options_.return_plan == ReturnPlan::Fixed || options_.save_mode != SaveMode::Pause))
       throw std::runtime_error("--checkpoint-seconds requires adaptive search with --save pause");
-    geometry_ = Geometry::parse(options_.geometry);
+    // Keep the complete search token in checkpoints. Resolve its width only
+    // after loading the saved edges, including any explicit edge overrides.
+    if(options_.start == "@bg")
+      configure_search();
+    else
+      geometry_ = Geometry::parse(options_.geometry);
     rule_ = RuleTable::parse(options_.rule);
     geometry_.validate_edges(options_.left_edge, options_.right_edge);
     if(options_.terminal_search()) {
@@ -1036,6 +1042,12 @@ private:
 
   template <class Tags> void restrict_leaves(std::size_t position, Tags& tags) const {
     apply_partition_restriction(position, tags);
+    if(expanded_uniform_tail_ && position + 2 == slices_.size() && clipped_row(height_ - 1)) {
+      // The last active column is the high bit of this pair.
+      const auto& tree = slices_[position];
+      for(auto leaf = tree.leaf_begin(); leaf < tree.leaf_end(); leaf += 4)
+        tags.clear_range(leaf + 2, leaf + 4);
+    }
     if(rolling_keep_.empty() || rolling_keep_[position].empty())
       return;
     const auto& tree = slices_[position];
@@ -1141,15 +1153,49 @@ private:
   int finish(int status, std::string_view reason);
   int finish_interrupted();
 
-  static StartGrid magic_background(const std::string& source, std::size_t height) {
+  std::size_t logical_width_ = 0;
+  bool trim_diagonal_ = false;
+
+  void configure_search() {
+    static const std::regex pattern(R"(^([0-9]*c[0-9]+(d?))-w([0-9]+)(hd)?$)");
+    std::smatch match;
+    if(!std::regex_match(options_.geometry, match, pattern) || (!match[2].str().empty() != match[4].matched))
+      throw std::runtime_error("expected KcP-wD or KcPd-wDhd, e.g. 3c8-w27 or c4d-w8hd");
+    geometry_ = Geometry::parse(match[1].str() + "-f2b");
+    geometry_.source = options_.geometry;
+    const auto d = std::stoul(match[3].str());
+    if(!d || d > std::numeric_limits<unsigned>::max())
+      throw std::runtime_error("physical width must be a positive integer in range");
+    if(options_.right_edge != EdgeMode::Background)
+      throw std::runtime_error("full-width searches require a background right edge");
+    const auto edge = options_.left_edge;
+    const bool asymmetric = edge == EdgeMode::Background;
+    const bool odd = edge == EdgeMode::Odd || edge == EdgeMode::GlideOdd;
+    if(!asymmetric && (d % 2 != odd))
+      throw std::runtime_error(odd ? "odd and gso require odd width" : "even and gse require even width");
+
+    // The stored half starts at the axis (odd) or just beyond it (even).
+    // A diagonal U column contains x-y = 2U and 2U+1 on different rows.
+    const auto scale = geometry_.diagonal() ? 2U : 1U;
+    const auto first = asymmetric ? 2 * scale : scale - odd;
+    const auto end = first + (asymmetric ? d : d / 2 + odd);
+    logical_width_ = (end + scale - 1) / scale + 2;
+    trim_diagonal_ = end % scale != 0;
+  }
+
+  bool clipped_row(std::size_t row) const {
+    return trim_diagonal_ && geometry_.spots[geometry_.subtile_position(row)].u != 0;
+  }
+
+  StartGrid magic_background(const std::string& source, std::size_t height) const {
     std::smatch match;
     static const std::regex current(R"(^@?bg\(([0-9]+)\)$)");
     static const std::regex legacy(R"(^@?bg:([0-9]+)$)");
-    if(!std::regex_match(source, match, current) && !std::regex_match(source, match, legacy)) {
+    if(!logical_width_ && !std::regex_match(source, match, current) && !std::regex_match(source, match, legacy)) {
       return {};
     }
     StartGrid grid;
-    grid.width = static_cast<std::size_t>(std::stoull(match[1].str()));
+    grid.width = logical_width_ ? logical_width_ : static_cast<std::size_t>(std::stoull(match[1].str()));
     grid.height = height;
     grid.cells.assign(grid.width * grid.height, 0);
     return grid;

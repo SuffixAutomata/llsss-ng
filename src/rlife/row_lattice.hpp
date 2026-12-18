@@ -40,19 +40,19 @@ struct LatticeOrder {
     return (diagonal ? 1 : 0) + (edge == EdgeMode::GlideEven);
   }
 
-  static std::size_t width(const Geometry& g, EdgeMode edge, std::size_t n) {
+  static std::size_t width(const Geometry& g, EdgeMode edge, std::size_t n, bool trim_diagonal = false) {
     const unsigned scale = g.diagonal() ? 2 : 1;
-    const auto padding = 2 + left(g.diagonal(), edge) / scale;
+    const auto padding = 2 + (left(g.diagonal(), edge) + trim_diagonal) / scale;
     return n > padding ? n - padding : 0;
   }
 
-  LatticeOrder(const Geometry& g, EdgeMode mode, std::size_t n)
+  LatticeOrder(const Geometry& g, EdgeMode mode, std::size_t n, bool trim_diagonal = false)
       : p(g.period), tile(g.subtile_count), scale(g.diagonal() ? 2 : 1), stride(p * scale),
         edge(mode), paired(glide(edge)), odd(mode == EdgeMode::Odd || mode == EdgeMode::GlideOdd),
-        first(left(g.diagonal(), mode)), bits(width(g, mode, n) + paired), ties(std::gcd(scale * g.displacement, p)) {
+        first(left(g.diagonal(), mode)), bits(width(g, mode, n, trim_diagonal) + paired), ties(std::gcd(scale * g.displacement, p)) {
     g.validate_edge(mode);
     if(p > max_period || !g.displacement || g.displacement >= p || (!g.diagonal() && !paired) ||
-       !width(g, mode, n) || bits > Table<1>::max_bits)
+       !width(g, mode, n, trim_diagonal) || bits > Table<1>::max_bits)
       throw std::invalid_argument("invalid diagonal or glide row dimensions");
     const int speed = scale * g.displacement;
     for(int t = 0; t < p; ++t) {
@@ -69,8 +69,10 @@ struct LatticeOrder {
       // coordinates start at first, so active bits have parity q-first.
       parity[a] = ((speed * t / p) ^ first) & (scale - 1);
     }
+    // The second parity is shorter exactly when the active interval
+    // starts and ends (exclusive) on different parities.
     live_bits[0] = bits - paired;
-    live_bits[1] = live_bits[0] - (g.diagonal() && odd);
+    live_bits[1] = live_bits[0] - (g.diagonal() && (odd != trim_diagonal));
 
     // Shift time by m*p/ties and q by -m*speed/ties. This fixes W.
     // A diagonal shift by an odd number of rows must also change the
@@ -78,7 +80,7 @@ struct LatticeOrder {
     // does just that. It maps u to 2*N-1-u and reverses the row bits.
     for(int m = 1; m < ties; ++m) {
       const bool reverse = g.diagonal() && ((m * speed / ties) & 1);
-      if(reverse && mode != EdgeMode::Background)
+      if(reverse && (mode != EdgeMode::Background || trim_diagonal))
         continue;
       if(reverse && mirror.empty()) {
         mirror.resize(1U << bits);

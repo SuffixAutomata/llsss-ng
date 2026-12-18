@@ -311,6 +311,22 @@ template <unsigned K> struct Solver::BoundarySearch::Sweep {
   }
 
   void finish_right(std::size_t i, Plane& plane, Extra& extra) const {
+    if(s.trim_diagonal_ && i + 2 == n) {
+      unsigned forbidden = 0;
+      for(unsigned j = 0; j < K; ++j)
+        if(s.clipped_row(h + j))
+          forbidden |= 1U << (2 * K - 1 - j);
+      State allowed = 0;
+      for(unsigned pair = 0; pair < Relation::state_count; ++pair)
+        if(!(pair & forbidden))
+          allowed |= State{1} << pair;
+      for(std::size_t k = 0; k < plane.size(); ++k) {
+        auto reach = plane[k];
+        reach.normal &= allowed;
+        reach.witness &= allowed;
+        plane.set(k, reach);
+      }
+    }
     if(!s.rolling_keep_.empty() && !s.rolling_keep_[i].empty()) {
       if(plane.size() != s.rolling_keep_[i].size())
         throw std::logic_error("rolling cut changed inside a boundary sweep");
