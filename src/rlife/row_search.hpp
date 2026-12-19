@@ -35,9 +35,12 @@ struct alignas(64) Counts {
   }
 };
 
+using RecordCallback = std::function<void(const Row*, std::size_t)>;
+
 struct LatticeOrder;
 std::vector<Row> search_lattice(const Options& options, const LatticeOrder& order, const RuleTable& rule, std::size_t end,
-                                Counts& counts, std::vector<std::vector<Word>>* queue, const std::function<void(const Counts&)>& checkpoint);
+                                Counts& counts, std::vector<std::vector<Word>>* queue, const std::function<void(const Counts&)>& checkpoint,
+                                const RecordCallback& record);
 
 // How much chronological expansion does an attempt to close the strip
 // actually save? Time occasional trials on the same subtree. If a trial
@@ -182,6 +185,23 @@ template <class Cycle, class Layout = Order> class Search {
   Clock::time_point last_report_ = started_;
   std::uint64_t reported_choices_ = 0, last_choices_ = 0;
   std::size_t reported_deepest_ = 0;
+  RecordCallback record_;
+  std::size_t record_depth_ = 0;
+
+  void note_depth(Counts& counts, const Row* path, std::size_t depth) {
+    if(depth <= counts.deepest)
+      return;
+    counts.deepest = depth;
+    if(!record_)
+      return;
+    // Only worker-local records contend with progress reporting. Serialize
+    // the rare writes so each RLE stays together, including on stdout.
+    std::lock_guard lock(mutex_);
+    if(depth > record_depth_) {
+      record_depth_ = depth;
+      record_(path, depth);
+    }
+  }
 
   // The durable queue contains value data only. Rebuild pointers, memo
   // tables and cycle detection from the job on the receiving worker.
@@ -451,7 +471,8 @@ template <class Cycle, class Layout = Order> class Search {
       if(job.offset < 0)
         path[initial] = job.later;
     }
-    counts.deepest = std::max(counts.deepest, initial);
+    // A resumed inverted pair has an unassigned row at initial - 1.
+    note_depth(counts, path.data(), initial - (job.offset < 0));
     std::size_t h = initial;
     unsigned until_split = 1;
     while(!stop_.load(std::memory_order_relaxed)) {
@@ -547,7 +568,7 @@ template <class Cycle, class Layout = Order> class Search {
         ++h;
         continue;
       }
-      counts.deepest = std::max(counts.deepest, h + 1);
+      note_depth(counts, path.data(), h + 1);
       if(here.state.offset < 0)
         child.zeros = path[h] ? 0 : (x ? 1 : here.zeros + 2);
       else
@@ -673,7 +694,9 @@ public:
   }
 
   std::vector<Row> run(Counts& counts, std::vector<Packed>* saved = nullptr,
-                       const std::function<void(const Counts&)>& checkpoint = {}) {
+                       const std::function<void(const Counts&)>& checkpoint = {}, const RecordCallback& record = {}) {
+    record_ = record;
+    record_depth_ = 2 * stride();
     saved_ = saved;
     reported_choices_ = last_choices_ = counts.choices;
     reported_deepest_ = counts.deepest;

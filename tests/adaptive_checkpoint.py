@@ -46,6 +46,12 @@ def rows():
     assert first["reason"] == "interrupted" and first["choices"] > 0
     assert first["return_engine"] == "rows" and first["partition_units"] > 1
     checkpoint = Path(first["checkpoint"])
+    # Stop immediately on load, before the first job can set a new record.
+    run(binary, "llsss", "--load", checkpoint, "--max-memory", "1", "--save", "none",
+        "--status-output", "reset.json", "--partial-output", "reset.rle")
+    reset = read("reset.json")
+    assert reset["reason"] == "memory_cap" and first["deepest_prefix"] > reset["deepest_prefix"] == 0
+    assert reset["choices"] == first["choices"] and not Path("reset.rle").read_bytes()
     damaged = bytearray(checkpoint.read_bytes())
     damaged[-1] ^= 1
     Path("bad").write_bytes(damaged)

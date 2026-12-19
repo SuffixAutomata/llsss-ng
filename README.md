@@ -14,6 +14,12 @@ any length. Use a B/S or Hensel rule with a stable blank background.
 For speed Kc/P, use `KcP-wD` for orthogonal motion or `KcPd-wDhd` for
 diagonal motion. Omit K when it equals one, as in `c4d-w8hd`.
 
+The row engine prints an RLE partial whenever a branch sets a new depth
+record. Use `--partial-output records.rle` to send the patterns to a file.
+Only a block marked `#C llsss completion` is a verified ship. Add
+`--partials none` to keep just the completion. Resuming a checkpoint
+starts a fresh depth record.
+
 ## Long searches
 
 Use the same parameters with the manager for automatic checkpoints and
@@ -29,7 +35,7 @@ python3 scripts/rlife_manager.py start runs/ship --max-memory 7GiB -- \
 Press **Ctrl+C** once and wait for `state=paused`. The manager also saves
 every 180 seconds at the next safe point. Use `--checkpoint-seconds 60`
 before `--` to change the interval. Add `--return-by W` after `--` for a
-bounded search. The manager writes any ship to `runs/ship/results.rle`.
+bounded search. The manager collects partials and any ship in `runs/ship/results.rle`.
 
 ```sh
 python3 scripts/rlife_manager.py status runs/ship
@@ -70,7 +76,7 @@ This example finds the Life glider at its first return, W = 24.
 
 ```sh
 ./rlife llsss --adaptive-returns=rows --threads 4 --rule B3/S23 --symmetry gse \
-  --return-by 24 --partial-output glider.rle c4d-w8hd
+  --return-by 24 --partials none --partial-output glider.rle c4d-w8hd
 ```
 
 For [diagonal and glide rows](ADAPTIVE_SEARCH.md#diagonal-and-glide-rows)
@@ -85,6 +91,9 @@ an odd mirror-symmetric c/4 ship also satisfies 2c/8 odd glide.
 ## Search options
 
 Add flags before `"$search"` for a direct `./rlife llsss` run.
+With checkpointing off (the adaptive default), **Ctrl+C** exits immediately
+and skips the final status file. Use `--save pause` to save at the next
+safe point before exiting.
 
 | Flag | Effect |
 |---|---|
@@ -92,6 +101,7 @@ Add flags before `"$search"` for a direct `./rlife llsss` run.
 | `--max-memory 7GiB` | Set a soft memory cap. Hitting it leaves the search inconclusive. |
 | `--save pause` | Save unfinished work on Ctrl+C or a memory stop. Resume with `./rlife llsss --load FILE` using the printed path. |
 | `--checkpoint-seconds 180` | Also refresh `saves/save_latest` periodically. Use `--savedir DIR` to separate runs. |
-| `--partial-output ship.rle` | Save all phases of a found ship. The file is cleared at startup. |
+| `--partials record` | Emit new depth records (default for rows). Use `--partials none` for completions only. |
+| `--partial-output records.rle` | Write partials and completions here. Specifying the path clears the file at startup. |
 | `--status-output result.json` | Save the final outcome and search statistics. |
 | `--phase-timings` | Print timings and work counts. |

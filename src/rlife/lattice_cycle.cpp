@@ -4,9 +4,10 @@
 namespace rlife::llsss::rows {
 
 std::vector<Row> search_lattice(const Options& options, const LatticeOrder& order, const RuleTable& rule, std::size_t end,
-                                Counts& counts, std::vector<std::vector<Word>>* queue, const std::function<void(const Counts&)>& checkpoint) {
+                                Counts& counts, std::vector<std::vector<Word>>* queue, const std::function<void(const Counts&)>& checkpoint,
+                                const RecordCallback& record) {
   auto run = [&]<unsigned Words, bool Diagonal>() {
-    return Search<LatticeCycle<Words, Diagonal>, LatticeOrder>(options, order, rule, order.bits, end).run(counts, queue, checkpoint);
+    return Search<LatticeCycle<Words, Diagonal>, LatticeOrder>(options, order, rule, order.bits, end).run(counts, queue, checkpoint, record);
   };
   auto execute = [&]<bool Diagonal>() {
     switch(order.bits) {

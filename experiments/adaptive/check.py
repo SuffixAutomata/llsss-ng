@@ -71,7 +71,7 @@ def decision(binary, work, case, engine, bound, expect, workers, span=None):
     output = work / "ship.rle"
     cmd = [binary, "llsss", "--rule", rule, "--left-edge", edge, "--threads", str(workers),
            f"--adaptive-returns={engine}", "--max-memory", "512MiB",
-           "--partial-output", output, "--status-output", status, f"{k}c{p}-f2b", f"@bg({width})"]
+           "--partials", "none", "--partial-output", output, "--status-output", status, f"{k}c{p}-f2b", f"@bg({width})"]
     if bound is not None:
         cmd.extend(["--return-by", str(bound)])
     if span is not None:

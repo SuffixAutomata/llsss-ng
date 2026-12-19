@@ -53,7 +53,6 @@ int Solver::search_row_cycles() {
     row_kept_ = total.kept;
     row_phase_trials_ = total.phase_trials;
   };
-  counts.deepest = deepest_prefix_;
   counts.choices = row_choices_;
   counts.kept = row_kept_;
   auto* queue = options_.save_mode == SaveMode::None && row_jobs_.empty() ? nullptr : &row_jobs_;
@@ -62,11 +61,39 @@ int Solver::search_row_cycles() {
     last_checkpoint_height_.reset();
     save_checkpoint();
   };
+  // Round out the display tile only. Unknown rows must never be read
+  // from the worker's stack or counted toward the reported depth.
+  auto render = [&](std::vector<rows::Row> path) {
+    const auto aligned = ((path.size() + tile - 1) / tile) * tile;
+    path.resize(aligned, 0);
+    Board result(aligned, std::vector<std::uint8_t>(width_));
+    if(lattice) {
+      lattice->render(geometry_, path, result);
+    } else {
+      const rows::Order order(geometry_);
+      for(std::size_t j = 0; j < aligned; ++j) {
+        const auto row = path[(j / tile) * tile + order.source_slot(geometry_, j)];
+        for(unsigned x = 0; x < bits; ++x)
+          result[j][x + pad] = (row >> x) & 1U;
+        if(options_.left_edge == EdgeMode::Even)
+          result[j][0] = result[j][1];
+      }
+    }
+    return result;
+  };
+  rows::RecordCallback record;
+  if(options_.partial_mode == PartialMode::Record) {
+    record = [&](const rows::Row* prefix, std::size_t depth) {
+      if(depth < start + tile && std::all_of(prefix + start, prefix + depth, [](auto x) { return !x; }))
+        return;
+      emit_board(render({prefix, prefix + depth}), "partial", depth);
+    };
+  }
   std::vector<rows::Row> path;
   if(lattice) {
     if(options_.phase_timings)
       std::cout << "row support: " << (geometry_.diagonal() ? "diagonal" : "orthogonal") << (lattice->paired ? " glide" : "") << '\n';
-    path = rows::search_lattice(options_, *lattice, rule_, end, counts, queue, checkpoint);
+    path = rows::search_lattice(options_, *lattice, rule_, end, counts, queue, checkpoint, record);
   } else {
     const rows::Order order(geometry_);
     // At c/7 and c/8 the very next choice uses the conditional pairs.
@@ -79,9 +106,9 @@ int Solver::search_row_cycles() {
     auto run = [&]<unsigned Words>() {
       if constexpr(Words >= 16)
         if(projected)
-          return rows::Search<rows::ProjectedCycle<Words>>(options_, order, rule_, bits, end).run(counts, queue, checkpoint);
+          return rows::Search<rows::ProjectedCycle<Words>>(options_, order, rule_, bits, end).run(counts, queue, checkpoint, record);
       if constexpr(Words <= 64)
-        return rows::Search<rows::DenseCycle<Words>>(options_, order, rule_, bits, end).run(counts, queue, checkpoint);
+        return rows::Search<rows::DenseCycle<Words>>(options_, order, rule_, bits, end).run(counts, queue, checkpoint, record);
       else
         throw std::logic_error("wide row without a projection");
     };
@@ -107,21 +134,7 @@ int Solver::search_row_cycles() {
               << " reordered=" << counts.reordered << " phase_trials=" << counts.phase_trials
               << " deepest=" << counts.deepest << '\n';
   if(!path.empty()) {
-    const auto aligned = ((path.size() + tile - 1) / tile) * tile;
-    path.resize(aligned, 0);
-    Board result(aligned, std::vector<std::uint8_t>(width_));
-    if(lattice) {
-      lattice->render(geometry_, path, result);
-    } else {
-      const rows::Order order(geometry_);
-      for(std::size_t j = 0; j < aligned; ++j) {
-        const auto row = path[(j / tile) * tile + order.source_slot(geometry_, j)];
-        for(unsigned x = 0; x < bits; ++x)
-          result[j][x + pad] = (row >> x) & 1U;
-        if(options_.left_edge == EdgeMode::Even)
-          result[j][0] = result[j][1];
-      }
-    }
+    auto result = render(std::move(path));
     geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
     rule_.release_partial_lookup();
     finalize_terminal(result, return_height_);

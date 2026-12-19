@@ -205,10 +205,10 @@ inline void checkpoint_interrupt_handler_(int) {
 #endif
 }
 
-inline void install_checkpoint_interrupt_handler() {
+inline void configure_checkpoint_interrupt(bool enabled) {
   checkpoint_interrupt_flag.clear(std::memory_order_relaxed);
-  if(std::signal(SIGINT, checkpoint_interrupt_handler_) == SIG_ERR)
-    throw std::runtime_error("cannot install Ctrl-C handler");
+  if(std::signal(SIGINT, enabled ? checkpoint_interrupt_handler_ : SIG_DFL) == SIG_ERR)
+    throw std::runtime_error("cannot configure Ctrl-C handling");
 }
 
 inline void Solver::write_config(CheckpointWriter& output, const Options& options) {
@@ -267,7 +267,7 @@ inline Options Solver::read_config(CheckpointReader& input, std::uint32_t checkp
   }
   options.halt_height = encoded_halt == 0 ? -1 : static_cast<int>(encoded_halt - 1U);
   const auto partial_mode = input.u8();
-  if(partial_mode > static_cast<std::uint8_t>(PartialMode::Every)) {
+  if(partial_mode > static_cast<std::uint8_t>(PartialMode::Record)) {
     throw std::runtime_error("invalid partial mode in checkpoint");
   }
   options.partial_mode = static_cast<PartialMode>(partial_mode);
@@ -385,7 +385,8 @@ inline void Solver::load_checkpoint(const std::string& path) {
     // reinterpret a row queue as a slice frontier (or vice versa).
     if(options_.explicitly_set.contains("boundary_rows") || options_.boundary_gap || options_.rolling_cover ||
        options_.return_strip || options_.terminal_rows || !options_.bcaf || !options_.detect_ends ||
-       !options_.halt_on_ends || options_.halt_height >= 0 || options_.partial_mode != PartialMode::None)
+       !options_.halt_on_ends || options_.halt_height >= 0 ||
+       (options_.partial_mode != PartialMode::None && options_.partial_mode != PartialMode::Record))
       throw std::runtime_error("cannot change adaptive search constraints on resume");
     options_.return_plan = reader.boolean() ? ReturnPlan::Rows : ReturnPlan::Slices;
     options_.return_by = reader.u32();
@@ -409,7 +410,7 @@ inline void Solver::load_checkpoint(const std::string& path) {
     saved_return_cut_ = checkpoint_size(reader.u64(), "return cut");
     saved_probe_cut_ = checkpoint_size(reader.u64(), "probe cut");
     confirmed_through_ = checkpoint_size(reader.u64(), "confirmed bound");
-    deepest_prefix_ = checkpoint_size(reader.u64(), "deepest row");
+    (void)reader.u64(); // Old depth record. Each resumed run starts its own.
     row_choices_ = reader.u64();
     row_kept_ = reader.u64();
     const auto jobs = reader.u64();
@@ -581,7 +582,7 @@ inline void Solver::save_checkpoint() {
       writer.u64(return_cut_);
       writer.u64(probe_cut_);
       writer.u64(confirmed_through_);
-      writer.u64(deepest_prefix_);
+      writer.u64(0); // Reserved depth field in version 8.
       writer.u64(row_choices_);
       writer.u64(row_kept_);
       writer.u64(row_jobs_.size());
@@ -755,10 +756,7 @@ inline int Solver::finish_interrupted() {
     write_status("interrupted", 130);
     return 130;
   }
-  if(options_.save_mode == SaveMode::None)
-    std::cout << "interrupt requested after completed row " << height_ << "; exiting without checkpoint\n";
-  else
-    std::cout << "interrupt requested; saving completed row " << height_ << " and exiting\n";
+  std::cout << "interrupt requested; saving completed row " << height_ << " and exiting\n";
   return finish(130, "interrupted");
 }
 

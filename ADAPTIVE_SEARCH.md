@@ -47,6 +47,17 @@ It gives no lower bound on a ship's length. A cut height is the size of
 the prefix used to make the decision, which may be much less than the
 tested W even for coprime velocities.
 
+The row engine defaults to `--partials record`. Each new deepest
+contiguous prefix across the workers produces a `#C llsss partial` RLE
+on stdout or in `--partial-output FILE`. Different records can come from
+different branches. Depth includes the initial blank window. Unknown rows
+at the end of an incomplete tile appear blank in the display. Only a
+`#C llsss completion` block identifies a verified ship.
+
+Use `--partials none` to keep only completions. Adaptive slices already
+do this. A short bounded row search can also finish without exploring
+any prefixes when it decides the result by enumerating a single phase.
+
 For an orthogonal strip with right edge `bg`, solver width includes the
 two fixed background columns on the right. On the left an odd axis uses
 no extra column, an even axis uses a duplicate and background uses two
@@ -64,7 +75,9 @@ coprime, so the first activity can be placed in the required tile.
 
 ## Checkpointing and partitioning
 
-Direct adaptive searches save only when requested. `--save pause` writes
+Direct adaptive searches save only when requested. With saving off,
+Ctrl+C terminates the process immediately, even during a slice sweep.
+The solver skips final status output. `--save pause` writes
 unfinished work on interrupt or a soft memory stop. `--checkpoint-seconds N`
 also replaces a single snapshot periodically. A safe point may come later
 than N seconds. The solver writes a temporary file, checksums the contents
@@ -73,6 +86,8 @@ the last periodic snapshot on disk. Use the final status for the outcome.
 
 Resume with `./rlife llsss --load FILE`. Supply only runtime overrides such
 as `--threads`, `--max-memory`, `--partial-output` or `--status-output`.
+The saved output mode carries over. Add `--partials record` when resuming
+a row checkpoint created before record output was available.
 The version 8 checkpoint pins the engine, rule, geometry, edge conditions,
 first-tile filter and original W bound. Versions 4 through 7 remain
 readable for ordinary searches.
@@ -87,9 +102,12 @@ readable for ordinary searches.
   and chronological prefix suffice to recover parity and the pending
   glide constraint, even at a cut between partners. A timing replay of a branch
   already proved empty can be discarded. Lookup tables, repeated-window
-  indexes and timing estimates can be rebuilt. Workers can resume in a
-  different order. The manager reduces concurrency first, then splits the
-  saved queue into disjoint groups. The shared row tables must still fit.
+  indexes and timing estimates can be rebuilt. Each resume starts a new
+  depth record, including the `deepest_prefix` status field. Taking a
+  periodic checkpoint during a run leaves its record intact. Workers can
+  resume in a different order. The manager reduces concurrency first,
+  then splits the saved queue into disjoint groups. The shared row
+  tables must still fit.
 * **Slices.** A checkpoint stores the last committed trees and gates, the
   next cuts and the last proven bound. An interrupted sweep or ending join
   leaves the previous frontier available. Only a completed negative join
@@ -511,7 +529,7 @@ W = 19. Reducing the bound to 18 gives a negative answer.
 
 ```sh
 ./rlife llsss --adaptive-returns=rows --rule B2ce3ai/S1ce2an3a4a \
-  --symmetry gso --return-by 19 --partial-output glide.rle 2c6d-f2b '@bg(4)'
+  --symmetry gso --return-by 19 --partials none --partial-output glide.rle 2c6d-w5hd
 ```
 
 One orientation has live cells (2,3), (3,2), (4,1) and (4,4) at t = 0.
@@ -658,6 +676,28 @@ memory is process high-water RSS. The launcher contributes a floor of
 about 28 MiB. Preliminary runs that overlapped other searches are
 excluded. [Run metadata](experiments/adaptive/results/runs.json)
 records executable digests, affinity and address limits.
+
+### Quick row speed check on this i7-12700
+
+Run one command at a time after `make -j8`. These checks use 16 workers
+with the default CPU affinity. Read the first two ten-second reports,
+then press Ctrl+C. Both searches use 14 free bits per row.
+
+```sh
+./rlife llsss --adaptive-returns --threads 16 --phase-progress --partials none --rule B3/S23 --symmetry odd 3c8-w27
+./rlife llsss --adaptive-returns --threads 16 --phase-progress --partials none --rule B36/S23 --symmetry odd 3c7-w27
+```
+
+| Search | First 10 s (M choices/s) | Next 10 s (M choices/s) |
+|---|---:|---:|
+| Life 3c/8 | 25.1 | 28.4 |
+| HighLife 3c/7 | 67.2 | 66.8 |
+
+These are short samples from `2f21a78`. Rates vary by subtree and CPU
+load. Life at 3c/8 [checks for common lower rows](#requiring-common-lower-rows-at-3c8),
+which costs more per choice and can prune much more work. The
+[57.2 M choices/s average](#odd-highlife-at-3c7) covers the entire
+HighLife search on CPUs 0–15.
 
 ### Diagonal and glide measurements
 

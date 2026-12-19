@@ -7,6 +7,7 @@ import json
 from math import gcd
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,7 @@ def run(binary, directory, case, bound, first, threads, mode="rows"):
     geom = f"{k}c{p}{'d' if diagonal else ''}-f2b"
     args = [binary, "llsss", f"--adaptive-returns={mode}", "--rule", rule, "--left-edge", edge,
             "--threads", str(threads), "--max-memory", "512MiB", "--status-output", "result.json",
-            "--partial-output", "out.rle", geom, f"@bg({width})"]
+            "--partials", "none", "--partial-output", "out.rle", geom, f"@bg({width})"]
     if bound:
         args += ["--return-by", str(bound)]
     z = subprocess.run(args, cwd=directory, capture_output=True, text=True, timeout=30)
@@ -89,6 +90,38 @@ def run(binary, directory, case, bound, first, threads, mode="rows"):
           (directory / "out.rle").read_bytes()):
         raise AssertionError((args, first, data))
     return data
+
+
+def check_records(binary, directory):
+    # Cover ordinary rows, an incomplete glide tile, and a verified completion
+    # following the partials. The RLE display pads the last tile for rendering.
+    for token, edge, k, p, diagonal, width in [
+        ("c8-w5", "odd", 1, 8, False, 5),
+        ("2c8d-w9hd", "gso", 2, 8, True, 5),
+        ("c4d-w6hd", "gse", 1, 4, True, 5),
+    ]:
+        args = [binary, "llsss", "--adaptive-returns=rows", "--threads", "4", "--rule", "B3/S23",
+                "--symmetry", edge, "--partial-output", "records.rle", "--status-output", "records.json", token]
+        if edge == "gse":
+            args += ["--partials", "record"]
+        subprocess.run(args, cwd=directory, check=True, capture_output=True, timeout=30)
+        status = json.loads((directory / "records.json").read_text())
+        entries = (directory / "records.rle").read_text().split("#C llsss ")[1:]
+        case = "B3/S23", k, p, diagonal, width, edge
+        if edge == "gse":
+            completion = entries.pop()
+            assert completion.startswith("completion ")
+            witness(completion, case, status["height"])
+        tile = (2 if diagonal else 1) * gcd(k, p)
+        depths = []
+        for entry in entries:
+            match = re.match(r"partial (?:height|flattened_depth)=(\d+)", entry)
+            assert match and entry.count("!") == 1, entry
+            depth = int(match[1])
+            depths.append(depth)
+            recover(entry, case[0], k, p, width, edge, diagonal, (depth + tile - 1) // tile * tile)
+        assert depths and depths == sorted(set(depths)), depths
+        assert depths[-1] == status["deepest_prefix"], status
 
 
 def generated():
@@ -154,6 +187,7 @@ def main():
             status = run(args.binary.resolve(), Path(folder), case, bound, first, threads, mode)
             counts[status["return_engine"], status["reason"]] += 1
 
+        check_records(args.binary.resolve(), Path(folder))
         for problem in recorded(args.full):
             check(*problem)
         for bound in [18, 19, None]:

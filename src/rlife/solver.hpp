@@ -79,7 +79,7 @@ static_assert([] {
 
 } // namespace detail
 
-enum class PartialMode { None, Final, Every };
+enum class PartialMode { None, Final, Every, Record };
 // Checkpoints persist these values numerically. Keep the existing entries in
 // place and append new modes so older checkpoint configurations retain their
 // meaning.
@@ -277,7 +277,7 @@ inline std::atomic_flag checkpoint_interrupt_flag{};
 inline bool checkpoint_interrupt_requested() noexcept {
   return checkpoint_interrupt_flag.test(std::memory_order_relaxed);
 }
-void install_checkpoint_interrupt_handler();
+void configure_checkpoint_interrupt(bool enabled);
 
 inline std::vector<std::string> split_words(std::string text) {
   for(char& ch : text) {
@@ -370,7 +370,8 @@ Alternatively supply <geometry> <start> with a padded logical width.
   --savedir DIRECTORY        save under DIRECTORY (default: saves/)
   --search-name NAME         persistent search identity (default: save)
   --load FILE                resume a checkpoint; search may be omitted
-  --partials MODE            none, final, default, or every:N (default: final)
+  --partials MODE            record (row search default), none, final, default or every:N
+                             record emits a partial at each new deepest row prefix
   --partial-output FILE      write RLE partials/completions to FILE
   --dump-slice-stats FILE    append per-height succinct-slice statistics
   --status-output FILE       atomically write a machine-readable run result
@@ -388,7 +389,7 @@ Alternatively supply <geometry> <start> with a padded logical width.
                              use =rows or =slices to select the algorithm
                              diagonal and glide rows allow 0 < k < p <= 8,
                              a background right edge and up to 12 encoded bits
-                             implies bcaf, no partials. Use --save pause for resume
+                             implies bcaf. Slices omit partials. Use --save pause for resume
   --checkpoint-seconds N     refresh an adaptive checkpoint every N seconds
   --terminal-rows N          cap free rows in the final join (0..3p, adaptive slices up to 4p)
   -h, --help                 show this help
@@ -551,6 +552,8 @@ inline Options parse_cli(int argc, char** argv) {
       const auto value = argument(current);
       if(value == "none" || value == "[]") {
         options.partial_mode = PartialMode::None;
+      } else if(value == "record") {
+        options.partial_mode = PartialMode::Record;
       } else if(value == "final") {
         options.partial_mode = PartialMode::Final;
       } else if(value == "default" || value == "unique" || value == "every") {
@@ -563,7 +566,7 @@ inline Options parse_cli(int argc, char** argv) {
           throw std::runtime_error("partial interval must be positive");
         }
       } else {
-        throw std::runtime_error("--partials supports none, final, default, or every:N");
+        throw std::runtime_error("--partials supports record, none, final, default, or every:N");
       }
     } else if(current == "--partial-output") {
       options.partial_output = argument(current);
@@ -648,12 +651,14 @@ inline Options parse_cli(int argc, char** argv) {
        (options.explicitly_set.contains("bcaf") && !options.bcaf) ||
        (options.explicitly_set.contains("save") && options.save_mode != SaveMode::None &&
         (options.return_plan == ReturnPlan::Fixed || options.save_mode != SaveMode::Pause)) ||
-       (options.explicitly_set.contains("partials") && options.partial_mode != PartialMode::None))
-      throw std::runtime_error("terminal search requires a fresh BCAF search, halt on completion, no --halts or partials, and only adaptive searches allow --save pause");
+       (options.explicitly_set.contains("partials") && options.partial_mode != PartialMode::None &&
+        options.partial_mode != PartialMode::Record))
+      throw std::runtime_error("terminal search requires a fresh BCAF search, halt on completion, no --halts or periodic/final partials, and only adaptive searches allow --save pause");
     options.bcaf = true;
     if(!options.explicitly_set.contains("save") && !options.checkpoint_seconds)
       options.save_mode = SaveMode::None;
-    options.partial_mode = PartialMode::None;
+    if(!options.explicitly_set.contains("partials"))
+      options.partial_mode = PartialMode::None;
   } else if(options.terminal_rows) {
     throw std::runtime_error("--terminal-rows requires --return-by or --probe-returns");
   }
@@ -694,8 +699,7 @@ public:
       if(paths_alias(options_.status_output, options_.partial_output) || paths_alias(options_.status_output, options_.stats_output))
         throw std::runtime_error("status output must differ from partial and slice-stats outputs");
     }
-    if(options_.save_mode != SaveMode::None || options_.terminal_search())
-      install_checkpoint_interrupt_handler();
+    configure_checkpoint_interrupt(options_.save_mode != SaveMode::None);
     const bool loading = !options_.loadfile.empty();
     loaded_from_checkpoint_ = loading;
     if(loading) {
@@ -736,8 +740,12 @@ public:
       }
     }
     if(use_row_cycle_) {
+      if(!loading && !options_.explicitly_set.contains("partials"))
+        options_.partial_mode = PartialMode::Record;
       geometry_acceptance_.prepare_initial_window(geometry_);
     } else {
+      if(options_.partial_mode == PartialMode::Record)
+        throw std::runtime_error("--partials record requires the adaptive row engine");
       geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
       rule_.release_partial_lookup();
     }
@@ -3155,14 +3163,16 @@ private:
     return output.str();
   }
 
-  void emit_board(const Board& row_sequence, std::string_view kind) {
+  void emit_board(const Board& row_sequence, std::string_view kind, std::size_t depth = 0) {
+    if(!depth)
+      depth = height_;
     const auto board = rlife::llsss::render_phase_montage(geometry_, row_sequence, options_.left_edge, options_.right_edge);
     std::ostringstream rendered;
     rendered << "#C llsss " << kind << ' ';
     if(geometry_.subtile_count != 1) {
-      rendered << "flattened_depth=" << height_ << " w_pos=" << geometry_.position_string(height_) << " geometry=" << geometry_.source << '\n';
+      rendered << "flattened_depth=" << depth << " w_pos=" << geometry_.position_string(depth) << " geometry=" << geometry_.source << '\n';
     } else {
-      rendered << "height=" << height_ << " geometry=" << geometry_.source << '\n';
+      rendered << "height=" << depth << " geometry=" << geometry_.source << '\n';
     }
     rendered << "#C physical time phases 0.." << geometry_.period - 1 << " left-to-right; gap=16\n";
     rendered << "x = " << board.front().size() << ", y = " << board.size() << ", rule = " << options_.rule << '\n' << encode_rle(board);
@@ -3198,7 +3208,7 @@ private:
   }
 
   void emit_final_partial(std::string_view kind) {
-    if(options_.partial_mode != PartialMode::None && !slices_.empty()) {
+    if(!use_row_cycle_ && options_.partial_mode != PartialMode::None && !slices_.empty()) {
       phase("partial reconstruction/output");
       emit_board(reconstruct_partial(), kind);
     }

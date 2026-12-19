@@ -130,7 +130,7 @@ def terminal():
         rle = root / "terminal.rle"
         cmd = [binary, "llsss", "--threads", str(workers), "--phase-timings",
                "--rule", rule, "--left-edge", edge,
-               "--partial-output", rle, "--status-output", status_file, *options,
+               "--partials", "none", "--partial-output", rle, "--status-output", status_file, *options,
                geometry, f"@bg({width})"]
         if bound is not None:
             cmd.extend(["--return-by", str(bound)])
@@ -318,13 +318,12 @@ def interruptions():
                         proc.send_signal(signal.SIGINT)
                         break
                 output, _ = proc.communicate(timeout=30)
-                require(proc.returncode == 130, (cmd, proc.returncode, output[-500:]))
+                require(proc.returncode == -signal.SIGINT, (cmd, proc.returncode, output[-500:]))
+                require("Interrupt requested" not in output, output[-500:])
             finally:
                 if proc.poll() is None:
                     proc.kill()
-        data = json.loads(dest.read_text())
-        require(data["reason"] == "interrupted" and data["checkpoint"] is None, data)
-        require(not data["exhausted"] and not data["completion"] and "no_return_through_w_position" not in data, data)
+        require(not dest.exists(), "immediate SIGINT should skip final status output")
 
 
 with tempfile.TemporaryDirectory() as temp:
