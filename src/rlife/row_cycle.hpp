@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -23,13 +24,14 @@ namespace rlife::llsss::rows {
 // Moving to the next physical time adds jump[slot]. Each such jump is
 // strictly between 0 and p and the successor is a single cycle.
 struct Order {
-  static constexpr int max_period = 8;
+  static constexpr int row_limit = 8;
+  static constexpr int max_period = 9;
   int p, k, tile;
   std::array<int, max_period> jump{}, back{}, next{};
 
   explicit Order(const Geometry& g) : p(g.period), k(g.displacement), tile(g.subtile_count) {
     if(g.diagonal() || p > max_period || k < 1 || k >= p)
-      throw std::invalid_argument("row cycles require orthogonal 0 < k < p <= 8");
+      throw std::invalid_argument("row cycles require orthogonal 0 < k < p <= 9");
     auto slot = [&](int t) { return k * t % p + t / (p / tile); };
     for(int t = 0; t < p; ++t) {
       const int a = slot(t), b = slot((t + 1) % p);
@@ -48,6 +50,11 @@ struct Order {
 using Word = std::uint64_t;
 using Row = std::uint16_t;
 inline constexpr Row invalid = std::numeric_limits<Row>::max();
+// At 16 free bits the all-live row is a legitimate value. Keep the
+// sentinel outside the alphabet without doubling ordinary row storage.
+using WideRow = std::uint32_t;
+template <unsigned Words>
+using ProjectedRow = std::conditional_t<(Words > 512), WideRow, Row>;
 
 inline unsigned left_padding(EdgeMode mode) {
   switch(mode) {
@@ -59,7 +66,13 @@ inline unsigned left_padding(EdgeMode mode) {
 }
 
 template <unsigned Words> struct Mask {
-  Word bits[Words];
+  // A 20-bit mask is 128 KiB. The finite ending may need several
+  // masks at each of three recursive levels on a worker's stack.
+  // Ordinary fixed-size masks remain inline and aggregate-initializable.
+  struct WideStorage : std::vector<Word> {
+    WideStorage() : std::vector<Word>(Words) {}
+  };
+  std::conditional_t<(Words > 512), WideStorage, Word[Words]> bits;
 
   void set(unsigned i) { bits[i / 64] |= Word{1} << (i % 64); }
   bool contains(unsigned i) const { return (bits[i / 64] >> (i % 64)) & 1; }
@@ -103,15 +116,15 @@ template <unsigned Words> struct Mask {
     return false;
   }
 
-  Row take() {
+  ProjectedRow<Words> take() {
     for(unsigned i = 0; i < Words; ++i) {
       if(auto& x = bits[i]) {
         const auto r = i * 64 + std::countr_zero(x);
         x &= x - 1;
-        return static_cast<Row>(r);
+        return static_cast<ProjectedRow<Words>>(r);
       }
     }
-    return invalid;
+    return std::numeric_limits<ProjectedRow<Words>>::max();
   }
 };
 

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 1120 379" font-family="system-ui, sans-serif">
+<title>Binary disclosures versus open equations for different period-8 trajectory orders</title>
+<rect width="100%" height="100%" fill="#fafffc" rx="14"/>
+<text x="30" y="35" font-size="22" font-weight="650" text-anchor="start" fill="#152f38">How many binary questions expose the complete even-20 ship?</text>
+<text x="30" y="61" font-size="15" font-weight="400" text-anchor="start" fill="#50666c">Each order follows the same known answer and propagates the same cell implications.</text>
+<text x="259" y="98" font-size="16" font-weight="650" text-anchor="start" fill="#087266">Explicit questions</text>
+<text x="701" y="98" font-size="16" font-weight="650" text-anchor="start" fill="#b64c15">Peak open equations</text>
+<text x="1069" y="98" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">log scale</text>
+<text x="31" y="131" font-size="16" font-weight="400" text-anchor="start" fill="#152f38">Chronological</text>
+<path d="M259,126 L567.124,126" fill="none" stroke="#087266" stroke-width="4"/>
+<circle cx="567.124" cy="126" r="6" fill="#087266"/>
+<text x="581.124" y="131" font-size="15" font-weight="600" text-anchor="start" fill="#087266">9,097</text>
+<path d="M701,126 L741.02,126" fill="none" stroke="#b64c15" stroke-width="4"/>
+<circle cx="741.02" cy="126" r="6" fill="#b64c15"/>
+<text x="755.02" y="131" font-size="15" font-weight="600" text-anchor="start" fill="#b64c15">169</text>
+<text x="31" y="168" font-size="16" font-weight="400" text-anchor="start" fill="#152f38">Threshold 160</text>
+<path d="M259,163 L538.673,163" fill="none" stroke="#087266" stroke-width="4"/>
+<circle cx="538.673" cy="163" r="6" fill="#087266"/>
+<text x="552.673" y="168" font-size="15" font-weight="600" text-anchor="start" fill="#087266">8,257</text>
+<path d="M701,163 L741.47,163" fill="none" stroke="#b64c15" stroke-width="4"/>
+<circle cx="741.47" cy="163" r="6" fill="#b64c15"/>
+<text x="755.47" y="168" font-size="15" font-weight="600" text-anchor="start" fill="#b64c15">170</text>
+<rect x="18" y="184" width="1084" height="33" rx="4" fill="#e8f3ef"/>
+<text x="31" y="205" font-size="16" font-weight="650" text-anchor="start" fill="#152f38">Threshold 200</text>
+<path d="M259,200 L446.476,200" fill="none" stroke="#087266" stroke-width="4"/>
+<circle cx="446.476" cy="200" r="6" fill="#087266"/>
+<text x="460.476" y="205" font-size="15" font-weight="600" text-anchor="start" fill="#087266">5,535</text>
+<path d="M701,200 L756.856,200" fill="none" stroke="#b64c15" stroke-width="4"/>
+<circle cx="756.856" cy="200" r="6" fill="#b64c15"/>
+<text x="770.856" y="205" font-size="15" font-weight="600" text-anchor="start" fill="#b64c15">208</text>
+<text x="31" y="242" font-size="16" font-weight="400" text-anchor="start" fill="#152f38">Threshold 240</text>
+<path d="M259,237 L436.077,237" fill="none" stroke="#087266" stroke-width="4"/>
+<circle cx="436.077" cy="237" r="6" fill="#087266"/>
+<text x="450.077" y="242" font-size="15" font-weight="600" text-anchor="start" fill="#087266">5,228</text>
+<path d="M701,237 L769.962,237" fill="none" stroke="#b64c15" stroke-width="4"/>
+<circle cx="769.962" cy="237" r="6" fill="#b64c15"/>
+<text x="783.962" y="242" font-size="15" font-weight="600" text-anchor="start" fill="#b64c15">247</text>
+<text x="31" y="279" font-size="16" font-weight="400" text-anchor="start" fill="#152f38">Threshold 320</text>
+<path d="M259,274 L434.045,274" fill="none" stroke="#087266" stroke-width="4"/>
+<circle cx="434.045" cy="274" r="6" fill="#087266"/>
+<text x="448.045" y="279" font-size="15" font-weight="600" text-anchor="start" fill="#087266">5,168</text>
+<path d="M701,274 L792.057,274" fill="none" stroke="#b64c15" stroke-width="4"/>
+<circle cx="792.057" cy="274" r="6" fill="#b64c15"/>
+<text x="806.057" y="279" font-size="15" font-weight="600" text-anchor="start" fill="#b64c15">330</text>
+<text x="31" y="316" font-size="16" font-weight="400" text-anchor="start" fill="#152f38">Unrestricted repairs</text>
+<path d="M259,311 L416.805,311" fill="none" stroke="#087266" stroke-width="4"/>
+<circle cx="416.805" cy="311" r="6" fill="#087266"/>
+<text x="430.805" y="316" font-size="15" font-weight="600" text-anchor="start" fill="#087266">4,659</text>
+<path d="M701,311 L988.299,311" fill="none" stroke="#b64c15" stroke-width="4"/>
+<circle cx="988.299" cy="311" r="6" fill="#b64c15"/>
+<text x="1002.3" y="316" font-size="15" font-weight="600" text-anchor="start" fill="#b64c15">4,325</text>
+<path d="M665,82 L665,325" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="31" y="356" font-size="14" font-weight="400" text-anchor="start" fill="#50666c">A threshold changes the next question. Implications can carry the count past it.</text>
+</svg>

@@ -2,6 +2,7 @@
 
 #include "row_ending.hpp"
 #include "row_projection.hpp"
+#include "wide_support.hpp"
 
 namespace rlife::llsss::rows {
 
@@ -292,13 +293,17 @@ inline bool projectable(const Order& order) {
   return true;
 }
 
+enum class LowerJoin { Standard, Scaled, Delayed };
+
 template <unsigned Words> class ProjectedCycle {
+  using Row = ProjectedRow<Words>;
   using Values = std::vector<Row>;
   const Order& order_;
   const int p_;
   const bool adjacent_, conditional_;
+  const LowerJoin join_;
 
-  // For 3c/8, one omitted row V can be reconstructed separately for
+  // For 2k < p < 3k, one omitted row V can be reconstructed separately for
   // each possible Z. This only depends on the parent. Cache requested
   // lists as siblings are tried. Nothing here is needed to resume a job.
   struct Predecessors {
@@ -319,15 +324,30 @@ public:
     Payload storage;
     Values temp;
     mutable Predecessors predecessors;
+    // Siblings change the required output, but share the set of
+    // reachable inputs. Build that set only for dense, wide sources.
+    struct Empty {};
+    [[no_unique_address]] mutable std::conditional_t<(Words > 512), std::vector<Word>, Empty> source_image;
     std::size_t position = 0;
     // Relative to the number of assigned rows. +1 chooses the next
     // row first. At the following cut, -1 fills the one remaining gap.
     int offset = 0;
+
+    void reset() {
+      position = 0;
+      offset = 0;
+      predecessors.ready = 0;
+      if constexpr(Words > 512)
+        source_image.clear();
+    }
   };
 
-  ProjectedCycle(const Order& order, const RuleTable& rule, EdgeMode edge, unsigned bits, bool bounded)
+  ProjectedCycle(const Order& order, const RuleTable& rule, EdgeMode edge, unsigned bits, bool bounded,
+                 LowerJoin join = LowerJoin::Standard)
       : order_(order), p_(order.p), adjacent_(order.tile == 1 && order.k >= 2 && 1 + 2 * order.k < p_),
-        conditional_(p_ == 8 && order.k == 3), table(rule, edge, bits, bounded) {}
+        conditional_((p_ == 8 && order.k == 3) ||
+                     (join != LowerJoin::Standard && order.tile == 1 && 2*order.k < p_ && p_ < 3*order.k)),
+        join_(join), table(rule, edge, bits, bounded) {}
 
   // For constant jump k, row 1 can go first if its incoming link
   // wraps (k >= 2) and the next two do not (1+2k < p). This preserves
@@ -342,7 +362,7 @@ public:
 
   static Row take(State& at, int root) {
     const auto& items = *at.lists[root + at.offset];
-    return at.position == items.size() ? invalid : items[at.position++];
+    return at.position == items.size() ? std::numeric_limits<Row>::max() : items[at.position++];
   }
   static bool pending(const State& at, int root) { return at.position < at.lists[root + at.offset]->size(); }
 
@@ -363,9 +383,34 @@ public:
   void load(State& at, const Payload& data) const {
     for(int i = 0; i < p_; ++i)
       at.lists[i] = data[i].empty() ? nullptr : &data[i];
-    at.position = 0;
-    at.offset = 0;
-    at.predecessors.ready = 0;
+    at.reset();
+  }
+
+  // Reconstruct large omitted domains at a contiguous cut.
+  // Each nonwrapping phase has a known output in the last 2p rows.
+  // Its full inverse contains every possible continuation. The forward
+  // pass restores local support, though conditional pruning earlier in
+  // the path may have left a smaller list when the record was written.
+  bool restore(const Row* t, int root, std::size_t free, State& at) const requires (Words > 512) {
+    bool changed = false;
+    for(int j = 0; j < p_; ++j) {
+      const int slot = (root+j) % p_;
+      const int target = j - p_ + order_.jump[slot];
+      if(target >= 0 || at.lists[slot])
+        continue;
+      auto& list = at.storage[slot];
+      list.clear();
+      table.enumerate(t[j-2*p_], t[j-p_], t[target], [&](Row y) {
+        if(!y || static_cast<unsigned>(j) < free)
+          list.push_back(y);
+      });
+      if(list.empty())
+        return false;
+      at.lists[slot] = &list;
+      changed = true;
+    }
+    const int last = (root+p_-1)%p_;
+    return !changed || propagate(t, root, at, free, true, p_ - 1 - order_.back[last]);
   }
 
   // The lists in a projected cycle are sorted. Choosing a seed phase
@@ -420,7 +465,46 @@ public:
     return true;
   }
 
-  bool extend(Row* t, int root, std::size_t free, const State& at, State& child, Row x) const {
+  // An edge of the X cycle fixes a domain for the corresponding U.
+  // The edges arrive in the exact propagation order for the next
+  // period. Test every new U against its predecessor immediately.
+  // A failed edge eliminates all suffixes below this path prefix.
+  bool period_edge(const Row* t, int root, int j, bool first, State& partial) const {
+    const int k = order_.k;
+    auto& rows = partial.storage[(root+j)%p_];
+    rows.clear();
+    const int prev = j >= k ? j-k : j+p_-2*k;
+    const auto& before = partial.storage[(root+prev)%p_];
+    if(j < k) {
+      const Row a = t[j-k], b = t[j+p_-k];
+      table.materialize(a, {&b, 1}, t[j-p_], t[j], t[j+k], [&](Row v) {
+        if(first || std::ranges::any_of(before, [&](Row u) { return table.through(t[prev], u, a, b, v); }))
+          rows.push_back(v);
+      });
+    } else {
+      table.enumerate(t[j-p_], t[j], t[j+k], [&](Row v) {
+        if(first || std::ranges::any_of(before, [&](Row u) { return table.direct(t[prev], u, v); }))
+          rows.push_back(v);
+      });
+    }
+    return !rows.empty();
+  }
+
+  // Only the closing link remains. A shrinking domain can propagate
+  // around the cycle, so keep changes separate from the shared path.
+  bool finish_period(const Row* t, int root, int last, const State& partial, State& child) const {
+    child.reset();
+    child.lists = {};
+    for(int j = 0; j < p_-order_.k; ++j) {
+      const auto slot = (root+j) % p_;
+      child.lists[slot] = &partial.storage[slot];
+    }
+    return propagate(t+p_, root, child, SIZE_MAX, false, last);
+  }
+
+  template <class Links = std::nullptr_t>
+  bool extend(Row* t, int root, std::size_t free, const State& at, State& child, Row x,
+              Links links = nullptr, unsigned defer_over = 0, WideSupport* support = nullptr) const {
     // Choosing x also fixes the first two inputs of the equation in
     // the following time phase. If it supports no row there we can
     // skip expanding the incoming link entirely.
@@ -436,27 +520,44 @@ public:
     const int source = (root + u) % p_;
     auto& ys = child.storage[from];
     ys.clear();
-    table.materialize(t[u - p_], *at.lists[source], t[j - 2 * p_], t[j - p_], x, [&](Row y) {
+    auto add = [&](Row y) {
       if(!y || static_cast<unsigned>(j) < free)
         ys.push_back(y);
-    }, ending_class(order_, u, source, free));
+    };
+    const auto source_end = ending_class(order_, u, source, free);
+    if constexpr(Words > 512)
+      table.materialize(t[u - p_], *at.lists[source], t[j - 2 * p_], t[j - p_], x, add, source_end, &at.source_image);
+    else
+      table.materialize(t[u - p_], *at.lists[source], t[j - 2 * p_], t[j - p_], x, add, source_end);
     if(ys.empty())
       return false;
     child.lists = at.lists;
     child.lists[pick] = nullptr;
     child.lists[from] = &ys;
-    child.position = 0;
-    child.predecessors.ready = 0;
+    child.reset();
     t[at.offset] = x;
     child.offset = at.offset > 0 ? -1 : 0;
+    // At the end of an unprobed breadth step the writer will discard
+    // large lists. On reading one of these records restore() must
+    // propagate the inverse domains again. Defer the forward pass to
+    // that point. Keep the selected row and both incident checks.
+    if constexpr(Words > 512)
+      if(defer_over && !at.offset &&
+         std::any_of(child.lists.begin(), child.lists.begin()+p_, [&](const Values* v) {
+           return v && v->size() > defer_over;
+         }))
+        return true;
     if(child.offset < 0)
       return propagate(t, root, child, free, false, j);
     const int next = (root + 1) % p_;
-    if(!propagate(t + 1, next, child, free - 1, false, j - 1))
+    if(!propagate(t + 1, next, child, free - 1, false, j - 1, support, &at))
       return false;
-    if(conditional_ && !at.offset && at.lists[source]->size() <= 64 && ys.size() <= 128) {
+    if(join_ == LowerJoin::Delayed)
+      return !conditional_ || at.offset || free <= 4U*p_ || ys.size() > 128 ||
+             condition_at_z(t, root, child, free);
+    if((conditional_ || links != nullptr) && !at.offset && at.lists[source]->size() <= 64 && ys.size() <= 128) {
       const auto size = ys.size();
-      if(!condition(t, root, at, child, ys))
+      if(!condition(t, root, at, child, ys, links))
         return false;
       // The narrowed list can no longer vouch for all the values
       // reached in the first pass. Start at its outgoing link again.
@@ -467,6 +568,65 @@ public:
   }
 
 private:
+  // Wait p-2k choices until Z is assigned. Relative to Z at t[0],
+  // V=t[p-k], M=t[k] and Y=t[3k-p] now have explicit domains. The
+  // ordinary V -> M -> Y propagation just computed these, including
+  // the list of V that the earlier join had to build for each Z.
+  //
+  // Reconstruct Q below Z for each M, then require the same Q to
+  // support an N below M and a U below X=t[2k-p] producing Y. Every
+  // continuation supplies one such tuple. A local witness is enough
+  // to keep a value, even if later constraints could rule it out.
+  bool condition_at_z(const Row* t, int root, State& state, std::size_t free) const {
+    const int p = p_, k = order_.k;
+    const int im = (root+k)%p, iy = (root+3*k-p)%p;
+    const auto& ms = *state.lists[im];
+    const auto& ys = *state.lists[iy];
+    if(ms.size() > 4 || ms.size()*ys.size() > 32)
+      return true;
+    const auto& vs = *state.lists[(root+p-k)%p];
+    // The just assigned slot is implicit at the new cut. Its storage
+    // is free for scratch. Never modify a list owned by an ancestor.
+    auto& qs = state.storage[root];
+    auto& kept = state.temp;
+    kept.clear();
+    Word reached = 0;
+    for(auto m : ms) {
+      qs.clear();
+      table.materialize(t[-k], vs, t[-p], t[0], m, [&](Row q) { qs.push_back(q); });
+      if(qs.empty())
+        continue;
+      Word matches = 0;
+      for(unsigned i = 0; i < ys.size(); ++i) {
+        const auto bit = Word{1} << i;
+        if(matches && (reached & bit))
+          continue; // Both endpoints already have a witness.
+        if(table.triple(t[0], qs, t[k-p], m, t[2*k-2*p], t[2*k-p], ys[i]))
+          matches |= bit;
+      }
+      if(matches) {
+        kept.push_back(m);
+        reached |= matches;
+      }
+    }
+    if(!reached)
+      return false;
+    if(kept.size() != ms.size()) {
+      state.storage[im].swap(kept);
+      state.lists[im] = &state.storage[im];
+    }
+    // M's outgoing link ends at Y. Any retained Y already has a
+    // retained M. Resume forward propagation only if Y shrank.
+    if(static_cast<std::size_t>(std::popcount(reached)) == ys.size())
+      return true;
+    kept.clear();
+    for(; reached; reached &= reached-1)
+      kept.push_back(ys[std::countr_zero(reached)]);
+    state.storage[iy].swap(kept);
+    state.lists[iy] = &state.storage[iy];
+    return propagate(t+1, (root+1)%p, state, free-1, false, 3*k-p-1);
+  }
+
   // At 3c/8 the last part of the time cycle, with the newly assigned
   // x at offset zero, is
   //
@@ -477,43 +637,68 @@ private:
   // and the same V must produce Z. On small products also require a
   // common N connecting Q to a U that produces Y. These are necessary
   // physical equations. All three lower rows are quantified locally.
-  bool condition(const Row* t, int root, const State& parent, State& child, Values& ms) const {
-    const int source = (root + 2) % 8;
+  // At any coprime 2k < p < 3k, the same chain has Z=p-2k,
+  // W=2Z, V=2p-3k, M=p-k, Y=k. A frontier worker can also carry
+  // (M,U,N) to the next physical time step, where it is (Z,M,Q).
+  template <class Links>
+  bool condition(const Row* t, int root, const State& parent, State& child, Values& ms, Links links) const {
+    constexpr bool carry = !std::is_same_v<Links, std::nullptr_t>;
+    const int p = p_, k = order_.k;
+    const int source = (root + p-2*k) % p;
     const auto& zs = *parent.lists[source];
+    // The join can reject this prefix before branching on the next
+    // chronological row. Its benefit grows with that branch count,
+    // while its work grows with the number of candidate (Z,M) pairs.
+    if constexpr(!carry)
+      if(join_ == LowerJoin::Scaled && zs.size() * ms.size() > 4 * child.lists[(root + 1) % p]->size())
+        return true;
     const auto& current = *child.lists[source];
-    const auto& ws = *parent.lists[(root + 4) % 8];
-    const auto& ys = *child.lists[(root + 3) % 8];
+    const auto& ws = *parent.lists[(root + 2*(p-2*k)) % p];
+    const auto& ys = *child.lists[(root + k) % p];
     auto& cache = parent.predecessors;
     auto& qs = child.temp;
     const bool trim = zs.size() * ms.size() <= 128;
     const bool deeper = zs.size() * ms.size() * ys.size() <= 128;
+    if constexpr(carry)
+      if(links)
+        links->begin(zs.size() * ms.size() * ys.size());
     Word reached = 0;
 
     auto supports = [&](unsigned i, Row m) {
       const Row z = zs[i];
-      if(zs.size() > 1 && !table.direct(t[-6], z, m))
+      if(zs.size() > 1 && !table.direct(t[-2*k], z, m))
         return false;
-      const Word bit = Word{1} << i;
-      if(!(cache.ready & bit)) {
-        if(cache.by_z.size() < zs.size())
-          cache.by_z.resize(zs.size());
-        auto& vs = cache.by_z[i];
-        vs.clear();
-        table.materialize(t[-4], ws, t[-9], t[-1], z, [&](Row v) { vs.push_back(v); });
-        cache.ready |= bit;
-      }
-      const auto& vs = cache.by_z[i];
-      if(!deeper)
-        return std::ranges::any_of(vs, [&](Row v) { return table.through(t[-1], v, t[-6], z, m); });
       qs.clear();
-      table.materialize(t[-1], vs, t[-6], z, m, [&](Row q) { qs.push_back(q); });
+      bool reused = false;
+      if constexpr(carry)
+        reused = links && links->lookup(t[p-3*k], z, m, qs);
+      if(!reused) {
+        const Word bit = Word{1} << i;
+        if(!(cache.ready & bit)) {
+          if(cache.by_z.size() < zs.size())
+            cache.by_z.resize(zs.size());
+          auto& vs = cache.by_z[i];
+          vs.clear();
+          table.materialize(t[p-4*k], ws, t[-3*k], t[p-3*k], z, [&](Row v) { vs.push_back(v); });
+          cache.ready |= bit;
+        }
+        const auto& vs = cache.by_z[i];
+        if(!deeper)
+          return std::ranges::any_of(vs, [&](Row v) { return table.through(t[p-3*k], v, t[-2*k], z, m); });
+        table.materialize(t[p-3*k], vs, t[-2*k], z, m, [&](Row q) { qs.push_back(q); });
+      }
       if(qs.empty())
         return false;
+      if(!deeper)
+        return true;
+      if constexpr(carry)
+        if(links && links->collecting())
+          return links->collect(table, z, m, t[-k], t[-p], t[0], qs, ys);
       for(auto y : ys) {
         bool hit = false;
-        table.materialize(t[-3], {&m, 1}, t[-8], t[0], y, [&](Row u) {
+        table.materialize(t[-k], {&m, 1}, t[-p], t[0], y, [&](Row u) {
           if(!hit)
-            hit = std::ranges::any_of(qs, [&](Row q) { return table.through(z, q, t[-3], m, u); });
+            hit = std::ranges::any_of(qs, [&](Row q) { return table.through(z, q, t[-k], m, u); });
         });
         if(hit)
           return true;
@@ -556,7 +741,8 @@ private:
     return true;
   }
 
-  bool propagate(const Row* t, int root, State& state, std::size_t free, bool initial, int first) const {
+  bool propagate(const Row* t, int root, State& state, std::size_t free, bool initial, int first,
+                 WideSupport* support = nullptr, const State* parent = nullptr) const {
     int j = first;
     int i = (root + j) % p_;
     for(int step = 1;; ++step) {
@@ -572,19 +758,34 @@ private:
       kept.clear();
       const Row mid = t[j - p_];
       const auto end = ending_class(order_, j, i, free);
-      if(!project) {
+      bool swept = false;
+      if constexpr(Words > 512) {
+        const bool unfixed = !project || static_cast<unsigned>(h) < free;
+        // The first link has a new source. On later links siblings
+        // may repeatedly query subsets of the same parent domain.
+        if(unfixed && support && step > 1 && parent->lists[i] && parent->lists[to] == &dest) {
+          const WideSupport::Link link{mid, project ? t[h-2*p_] : 0U, project ? t[h-p_] : 0U, end, project};
+          swept = support[i].filter(table, link, *parent->lists[i], xs, dest, kept);
+        }
+        if(unfixed && !swept)
+          swept = table.sweep(mid, xs, dest, kept, end, [&](auto& image) {
+            if(project)
+              table.map_image(image, t[h - 2 * p_], t[h - p_]);
+          });
+      }
+      if(!swept && !project) {
         for(auto y : dest)
           if(std::ranges::any_of(xs, [&](Row x) { return table.direct(mid, x, y, end); }))
             kept.push_back(y);
-      } else {
+      } else if(!swept) {
         const Row a = t[h - 2 * p_], b = t[h - p_];
         if(static_cast<unsigned>(h) >= free) {
           const auto z = table.evolve(a, b, 0);
           if(std::binary_search(dest.begin(), dest.end(), z) &&
              std::ranges::any_of(xs, [&](Row x) { return table.direct(mid, x, 0, end); }))
             kept.push_back(z);
-        } else if(!initial && step == 1 && xs.size() > 1 && dest.size() <= 8) {
-          // Only the first list belongs to this frame unconditionally.
+        } else if(!initial && step == 1 && xs.size() > 1 && dest.size() <= 8 && state.lists[i] == &state.storage[i]) {
+          // A period transfer shares even its first list with a path.
           // For a small target, test both directions in one pass. Keep
           // all supported target values and remove sources that cannot
           // reach any of them. Later lists can belong to ancestors.

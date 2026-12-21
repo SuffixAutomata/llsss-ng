@@ -1,0 +1,13 @@
+order,boundary,width,goal,block,paths,fail,probes,saved,live,capped
+row,outer,2,return,7986,2993096,0,119515058,0,0,0
+row,outer,2,return,7927,3506360,0,78441614,0,0,0
+row,outer,2,open,7986,2993096,0,119515058,0,0,0
+row,outer,2,open,7927,3506360,0,78441614,0,0,0
+row,mirror,2,open,7986,2993096,0,119515058,0,0,0
+row,mirror,2,open,7927,3506360,0,78441614,0,0,0
+phase,outer,2,return,7986,2993096,0,119515058,0,0,0
+phase,outer,2,return,7927,3506360,0,78441614,0,0,0
+phase,outer,2,open,7986,2993096,0,119515058,0,0,0
+phase,outer,2,open,7927,3506360,0,78441614,0,0,0
+phase,mirror,2,open,7986,2993096,0,119515058,0,0,0
+phase,mirror,2,open,7927,3506360,0,78441614,0,0,0

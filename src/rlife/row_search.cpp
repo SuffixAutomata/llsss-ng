@@ -8,13 +8,29 @@ void Solver::select_return_plan(std::size_t width) {
                                options_.boundary_gap || options_.rolling_cover || options_.return_strip;
   const auto left = options_.left_edge;
   const bool lattice = geometry_.diagonal() || rows::glide(left);
-  const bool geometry_ok = geometry_.period <= rows::Order::max_period &&
+  const bool frontier = options_.return_plan == ReturnPlan::Frontier;
+  const bool geometry_ok = geometry_.period <= (frontier ? rows::Order::max_period : rows::Order::row_limit) &&
     geometry_.displacement > 0 && geometry_.displacement < geometry_.period && options_.right_edge == EdgeMode::Background;
   const auto bits = lattice ? rows::LatticeOrder::width(geometry_, left, width, trim_diagonal_) :
     (width > rows::left_padding(left) + 2 ? width - rows::left_padding(left) - 2 : 0);
   const bool supported = geometry_ok && bits &&
     (bits + rows::glide(left) <= rows::Table<1>::max_bits ||
-     (!lattice && bits <= 15 && rows::projectable(rows::Order(geometry_))));
+     (!lattice && bits <= (frontier ? 20 : 15) && rows::projectable(rows::Order(geometry_))));
+  if(frontier) {
+    if(options_.frontier.order == FrontierOrder::Cycle && !loaded_from_checkpoint_ &&
+       !options_.explicitly_set.contains("--frontier-step"))
+      options_.frontier.step = geometry_.period;
+    options_.frontier.validate();
+    if(options_.frontier.pairs != FrontierOptions::automatic && 3 * geometry_.displacement <= geometry_.period)
+      throw std::runtime_error("--frontier-pairs needs 2k < p < 3k");
+    if(geometry_.subtile_count != 1 && (options_.frontier.order == FrontierOrder::Irregular ||
+                                       options_.frontier.order == FrontierOrder::Cycle))
+      throw std::runtime_error("irregular and cycle orders require coprime speed");
+    if(!supported || lattice || explicit_slices ||
+       !rows::projectable(rows::Order(geometry_)))
+      throw std::runtime_error("--adaptive-returns=frontier needs orthogonal 0 < 2k < p <= 9, "
+                               "1..20 free bits, a background right edge and no slice controls");
+  }
   if(options_.return_plan == ReturnPlan::Rows && (!supported || explicit_slices))
     throw std::runtime_error("--adaptive-returns=rows needs 0 < k < p <= 8, a background right edge, no slice controls, "
                              "and 1..12 encoded bits per row (glides include one neighbor bit, "
@@ -55,7 +71,8 @@ int Solver::search_row_cycles() {
   };
   counts.choices = row_choices_;
   counts.kept = row_kept_;
-  auto* queue = options_.save_mode == SaveMode::None && row_jobs_.empty() ? nullptr : &row_jobs_;
+  auto* queue = options_.return_plan != ReturnPlan::Frontier &&
+                options_.save_mode == SaveMode::None && row_jobs_.empty() ? nullptr : &row_jobs_;
   auto checkpoint = [&](const rows::Counts& total) {
     update(total);
     last_checkpoint_height_.reset();
@@ -63,16 +80,18 @@ int Solver::search_row_cycles() {
   };
   // Round out the display tile only. Unknown rows must never be read
   // from the worker's stack or counted toward the reported depth.
-  auto render = [&](std::vector<rows::Row> path) {
-    const auto aligned = ((path.size() + tile - 1) / tile) * tile;
-    path.resize(aligned, 0);
+  auto render = [&](const auto* prefix, std::size_t depth) {
+    const auto aligned = ((depth + tile - 1) / tile) * tile;
     Board result(aligned, std::vector<std::uint8_t>(width_));
     if(lattice) {
+      std::vector<rows::Row> path(prefix, prefix+depth);
+      path.resize(aligned, 0);
       lattice->render(geometry_, path, result);
     } else {
       const rows::Order order(geometry_);
       for(std::size_t j = 0; j < aligned; ++j) {
-        const auto row = path[(j / tile) * tile + order.source_slot(geometry_, j)];
+        const auto index = (j / tile) * tile + order.source_slot(geometry_, j);
+        const auto row = index < depth ? prefix[index] : 0;
         for(unsigned x = 0; x < bits; ++x)
           result[j][x + pad] = (row >> x) & 1U;
         if(options_.left_edge == EdgeMode::Even)
@@ -81,16 +100,23 @@ int Solver::search_row_cycles() {
     }
     return result;
   };
+  auto partial = [&](const auto* prefix, std::size_t depth) {
+    if(depth < start + tile && std::all_of(prefix + start, prefix + depth, [](auto x) { return !x; }))
+      return;
+    emit_board(render(prefix, depth), "partial", depth);
+  };
   rows::RecordCallback record;
-  if(options_.partial_mode == PartialMode::Record) {
-    record = [&](const rows::Row* prefix, std::size_t depth) {
-      if(depth < start + tile && std::all_of(prefix + start, prefix + depth, [](auto x) { return !x; }))
-        return;
-      emit_board(render({prefix, prefix + depth}), "partial", depth);
-    };
-  }
+  if(options_.partial_mode == PartialMode::Record)
+    record = partial;
   std::vector<rows::Row> path;
-  if(lattice) {
+  std::vector<rows::WideRow> frontier;
+  if(options_.return_plan == ReturnPlan::Frontier) {
+    const rows::Order order(geometry_);
+    rows::FrontierRecord wide_record;
+    if(record)
+      wide_record = [&](const auto& rows) { partial(rows.data(), rows.size()); };
+    frontier = rows::search_frontier(options_, order, rule_, bits, end, counts, row_jobs_, frontier_progress_, checkpoint, wide_record);
+  } else if(lattice) {
     if(options_.phase_timings)
       std::cout << "row support: " << (geometry_.diagonal() ? "diagonal" : "orthogonal") << (lattice->paired ? " glide" : "") << '\n';
     path = rows::search_lattice(options_, *lattice, rule_, end, counts, queue, checkpoint, record);
@@ -133,8 +159,8 @@ int Solver::search_row_cycles() {
               << " skipped=" << counts.skipped << " samples=" << counts.samples << " replays=" << counts.replays
               << " reordered=" << counts.reordered << " phase_trials=" << counts.phase_trials
               << " deepest=" << counts.deepest << '\n';
-  if(!path.empty()) {
-    auto result = render(std::move(path));
+  if(!path.empty() || !frontier.empty()) {
+    auto result = frontier.empty() ? render(path.data(), path.size()) : render(frontier.data(), frontier.size());
     geometry_acceptance_.build(geometry_, rule_, options_.left_edge, options_.right_edge);
     rule_.release_partial_lookup();
     finalize_terminal(result, return_height_);
@@ -157,6 +183,12 @@ int Solver::search_row_cycles() {
   monitor_memory_cap();
   if(unfinished && memory_cap_reached_)
     return finish(0, "memory_cap");
+  if(options_.return_plan == ReturnPlan::Frontier && !row_jobs_.empty()) {
+    if(!options_.frontier.until || row_jobs_.front()[0] < options_.frontier.until)
+      throw std::logic_error("unfinished frontier without a stop condition");
+    std::cout << "frontier paused at depth " << row_jobs_.front()[0] << '\n';
+    return finish(0, "row_limit");
+  }
   if(options_.return_by) {
     std::cout << "no return by W position " << options_.return_by << '\n';
     return finish(0, "bounded");

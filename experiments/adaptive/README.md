@@ -395,8 +395,25 @@ python3 -B "$e/profiles.py" --compare "$e/profiles" "$d/bg11.txt" "$d/bg12.txt"
 
 The program accepts `bg`, `odd` or `even`, a thread count and a cutoff.
 Compile with `-DHIGHLIFE -DPERIOD=7 -DJUMP=3` for HighLife 3c/7, or
-use `-DJUMP=1` instead for c/7. The default is Life 3c/8. It supports
-coprime k,p at periods 7 and 8, with 0 < 2k < p and 6 to 12 free bits.
+use `-DJUMP=1` instead for c/7. The default is Life 3c/8. Use
+`-DB36S245` for B36/S245. The verifier supports coprime k,p at periods
+7 through 9, with 0 < 2k < p and 6 to 12 free bits. For example, the
+following command checks 3c/8 with odd symmetry at physical width 19.
+
+```bash
+g++ -O3 -march=native -fopenmp -std=c++20 -DB36S245 -DWIDTH=10 \
+  experiments/adaptive/verify_strip.cpp -o build/verify-odd19
+build/verify-odd19 odd 4 1024
+```
+
+To check continuations of a particular partial, append `--window`
+followed by exactly 2p decimal row masks, oldest first. This mode
+assumes the earlier activity and reconstructs the domains from the
+given rows alone. The next choice may be blank. The cutoff and
+reported depths include the supplied 2p rows. A `window empty`
+result rules out a continuation of this boundary only. The
+[even-20 example](../frontier/exchange.py) checks a shared window
+from two partials and also exercises a known ship's closing rows.
 
 The cutoff counts unrolled rows **including** the initial 2p blanks.
 At a cut h keep a set for each row from h through h+p−1. For every index

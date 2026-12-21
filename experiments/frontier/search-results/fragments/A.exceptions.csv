@@ -1,0 +1,4 @@
+group,pairs,support,signed,anchored,min,median,p95,max,shared,top
+all,1547,130,135,135,8,11,23,32,1506,170
+kept,9,6,6,6,10,11,23,24,4,4
+lag,2110,155,161,161,8,12,23,32,2070,207

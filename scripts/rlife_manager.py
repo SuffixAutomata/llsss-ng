@@ -250,6 +250,12 @@ class Manager:
             else:
                 raise ManagerError("--archive-dir must not contain the managed work directory")
         adaptive = any(arg.split("=")[0] == "--adaptive-returns" for arg in solver_args)
+        # Keep a requested observation depth across automatic memory
+        # splits. It is consumed by the first branch that reaches it.
+        until = None
+        for flag, value in zip(solver_args, solver_args[1:]):
+            if flag == "--frontier-until":
+                until = value
         if checkpoint_seconds is not None and checkpoint_seconds < 1:
             raise ManagerError("--checkpoint-seconds must be positive")
         if workdir.exists() and any(workdir.iterdir()):
@@ -279,6 +285,7 @@ class Manager:
                 "boundary_slack": boundary_slack,
                 "traversal": "bfs" if bfs else "dfs",
                 "solver_args": solver_args,
+                "frontier_until": until,
                 "checkpoint_seconds": checkpoint_seconds or (180 if adaptive else None),
                 "halt_w_position": None,
             },
@@ -777,6 +784,8 @@ class Manager:
             command.extend(config["solver_args"])
         else:
             command.extend(["--load", branch["checkpoint"]])
+            if config.get("frontier_until"):
+                command.extend(["--frontier-until", config["frontier_until"]])
             halt = config.get("halt_w_position")
             if halt is not None:
                 command.extend(["--halts", f"w_pos:{halt}"])
@@ -817,6 +826,15 @@ class Manager:
     ) -> bool:
         added = self.add_artifact(artifact_id, rle_path, branch["id"], stage)
         self.remember_halt(status)
+        # Keep the checkpoint's actual work depths separate from the
+        # starting height used by the partition protocol.
+        if status.get("return_engine") == "frontier" and status.get("frontier_count"):
+            branch["frontier"] = {
+                "height": status["frontier_height"],
+                "last": status.get("frontier_next_height", status["frontier_height"]),
+                "goal": status.get("frontier_goal"),
+                "count": status["frontier_count"],
+            }
         self.event(
             "solver_result",
             branch=branch["id"],
@@ -915,6 +933,14 @@ class Manager:
                 if active["parts"] != self.manifest["config"]["parts"]:
                     self.manifest["progress"]["variable_parts"] = True
                 self.event("branch_split_requested", branch=branch["id"], height=branch["height"])
+        elif reason == "row_limit" and status.get("return_engine") == "frontier":
+            if checkpoint is None:
+                self.fail("frontier depth stop did not produce a checkpoint")
+                return False
+            self.manifest["config"]["frontier_until"] = None
+            self.manifest["state"] = "paused"
+            self.manifest["pause_reason"] = {"kind": "frontier", "depth": status["frontier_height"]}
+            self.event("manager_paused", branch=branch["id"], stage="frontier")
         elif reason == "interrupted":
             if checkpoint is None:
                 if was_initial and status.get("partition_pending"):
@@ -986,7 +1012,7 @@ class Manager:
             print(f"manager: ignoring incomplete partition status {status_path}: {error}", file=sys.stderr)
             return None
         active = self.manifest.get("active")
-        advance = 0 if status.get("return_engine") == "rows" else 1
+        advance = 0 if status.get("return_engine") in ("rows", "frontier") else 1
         expected_height = int(active["branch"]["height"]) + advance if active is not None else None
         if (
             status.get("search_name") != name
@@ -1212,6 +1238,8 @@ class Manager:
         if self.manifest["state"] == "complete":
             return 0
         if self.manifest["state"] == "paused":
+            if (self.manifest.get("pause_reason") or {}).get("kind") == "frontier":
+                return 0
             if (self.manifest.get("pause_reason") or {}).get("kind") in ("disk_space", "memory"):
                 return DISK_PAUSE_EXIT
             return 130
@@ -1223,6 +1251,14 @@ class Manager:
         active_text = "none"
         if active:
             active_text = f"{active['branch']['id']} ({active['action']}, height={active['branch'].get('height')})"
+            frontier = active["branch"].get("frontier")
+            if frontier:
+                depths = str(frontier["height"])
+                if frontier["last"] != frontier["height"]:
+                    depths += f"..{frontier['last']}"
+                active_text += f" saved_frontier={depths} prefixes={frontier['count']}"
+                if frontier["goal"]:
+                    active_text += f" goal={frontier['goal']}"
         print(
             f"manager state={self.manifest['state']} outcome={self.manifest.get('outcome')} "
             f"active={active_text} queued={len(self.manifest.get('stack', []))} "

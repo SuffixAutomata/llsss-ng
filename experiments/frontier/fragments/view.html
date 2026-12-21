@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a repair moves through a spaceship</title>
+<style>
+:root{color-scheme:light;--ink:#15333a;--muted:#4a6269;--teal:#087266;--gold:#ae470d;--line:#d8e0dc;--soft:#e8f3ef;--paper:#f4f6f2;--blue:#325787}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;padding:26px 32px 50px;margin:0 auto}
+header,nav,.flex,.legend,.steps,.switches,.bottom{display:flex;align-items:center;gap:.8em;flex-wrap:wrap}
+header,.split{justify-content:space-between}
+nav{gap:1.1em}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:3px}
+header{color:var(--teal);padding-bottom:12px;border-bottom:1px solid #bfcfc9;font-size:.86em}
+.eyebrow,small{font-size:.75rem;text-transform:uppercase;font-weight:680;letter-spacing:.095em;color:var(--teal)}
+h1,h2{font:normal clamp(2.1rem,4.8vw,3.3rem)/1.05 Georgia,"Liberation Serif",serif;letter-spacing:-.025em;margin:.46em 0 .25em}
+h2{font-size:clamp(1.8rem,3.2vw,2.45rem);margin-top:.2em}
+h3{font-size:1.12rem;margin:0 0 .4em}
+p{margin:.4em 0 1em;max-width:84ch}
+.lead{font-size:1.05em;max-width:93ch;color:var(--muted);margin-bottom:1.25em}
+section{margin-top:36px;scroll-margin-top:16px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:22px 26px;box-shadow:0 3px 8px #10332d04}
+.subtle,figcaption{color:var(--muted);font-size:.88rem}
+button,select{color:var(--ink);font:inherit;font-size:.9rem;background:white;padding:7px 12px;border:1px solid #aec1bb;border-radius:7px;cursor:pointer;font-weight:550}
+button:hover:not(:disabled),select:hover{border-color:var(--teal);background:#eef7f1}
+button:disabled{opacity:.43;cursor:default}
+button.primary{background:var(--teal);color:white;border-color:var(--teal)}
+button.primary:hover:not(:disabled){background:#075e55}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #dc711e;outline-offset:3px}
+input[type=range]{min-width:120px;accent-color:var(--teal);cursor:ew-resize;flex:1}
+svg{display:block;width:100%}
+.steps{margin:16px 0 2px;gap:12px}
+.stepNumber{font-weight:600;min-width:135px;font-size:.98em}
+.badge{display:inline-flex;gap:8px;align-items:baseline;background:var(--soft);border-radius:5px;padding:5px 9px;color:var(--teal);font-weight:600;font-size:.89em}
+.warm{background:#fff1e5;color:var(--gold)}
+.legend{color:var(--muted);font-size:.83em;gap:8px 18px;margin:.5em 0 1em}
+.swatch{width:13px;height:13px;border:1px solid transparent;border-radius:3px;display:inline-block;vertical-align:-2px;margin-right:6px}
+.live{background:#096d63}
+.quiet{background:#cbdad7}
+.unknown{background:#fff;border-color:#a9bab5}
+.must{background:#fff6e9;border:2px solid #c86621}
+.selected{background:#cf520b}
+.scroller{overflow-x:auto}
+#board svg{min-width:820px}
+.caption{padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1.55fr 1fr;gap:24px;font-size:.95em}
+.caption p,.note p{margin:0}
+.chip{white-space:nowrap;color:var(--teal);font-weight:650}
+.detail{padding:10px 15px;background:#f5f7f5;border-radius:8px}
+.note{margin:.75em 0 0;font-size:.93rem;color:var(--muted)}
+.flex .tight{margin:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding-top:18px}
+.grid3>div{padding:12px 16px;background:#f1f7f4;border-radius:8px}
+.big{display:block;font-size:1.68em;line-height:1.3;letter-spacing:-.015em;font-weight:620;color:var(--teal)}
+.mini{font-size:.9rem;color:var(--muted)}
+#budgetChart svg{min-width:700px}
+.budgetControls{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.budgetControls label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.budgetControls select{max-width:100%}
+#budgetLabel{min-width:3.9rem}
+#combos{display:grid;grid-template-columns:repeat(8,1fr);width:100%;max-width:396px;gap:4px;margin-top:.7em}
+#combos button{padding:5px 3px;background:var(--soft);border:1px solid #bad3cc;color:#194c47;font-size:.85rem;border-radius:5px}
+#combos button.failed{background:#fce4d4;border-color:#e5af92;color:#8c3505}
+#combos button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:0;font-weight:800}
+.two{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:36px}
+#cells{display:grid;grid-template-columns:24px repeat(10,minmax(0,1fr));gap:4px;max-width:500px;align-items:center;margin:12px 0}
+#cells span{color:var(--muted);font-size:12px;text-align:center}
+#cells .sq{display:flex;align-items:center;justify-content:center;border-radius:4px;aspect-ratio:1;font-size:.89rem;padding:0}
+.dark{background:#255457;color:#fff}
+.light{background:#e5ece9;color:#264644}
+#cells button.sq{border:2px solid #cb641f;position:relative}
+#cells button[aria-pressed=false]{border-style:dashed}
+#cells button[aria-pressed=true]{outline:1px solid #cb641f}
+#cells button.sq:hover{background:#88410f;color:white}
+#caseResult{margin:12px 0 4px;padding:12px 16px;border-left:3px solid var(--teal);background:var(--soft);font-size:.95rem}
+#caseResult.absent{background:#fff0e3;border-left-color:#bd4f0d}
+#caseResult p{margin:0}
+#sig{border:1px solid var(--line);border-radius:12px}
+#sig svg{min-width:790px}
+footer{border-top:1px solid var(--line);margin-top:30px;padding-top:14px;font-size:.85em;color:var(--muted)}
+@media (max-width:760px){
+  main{padding:16px 12px 32px}.card{padding:16px}.two,.budgetControls,.caption{grid-template-columns:1fr;gap:15px}
+  .steps{gap:6px}.steps input{order:4;flex-basis:100%}.stepNumber{flex-grow:1}
+  .grid3{gap:5px}.grid3>div{padding:8px}.grid3 .big{font-size:1.2rem}.grid3 .mini{font-size:.78rem}
+  nav{gap:.75em}.flex{gap:7px}.legend{gap:4px 12px}
+  #cells{gap:2px}#cells .sq{font-size:.75rem}#combos{max-width:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header><span class="eyebrow">Frontier experiments &nbsp; / &nbsp; llsss-ng</span>
+<nav><a href="#walk">Cell order</a><a href="#budget">Open equations</a><a href="#corner">Six flips</a><a href="#scale">Scale</a></nav></header>
+<h1>How a repair moves through a spaceship</h1>
+<p class="lead">Follow the supplied B36/S245 spaceship at 3c/8 with even symmetry. Each question reveals a recorded cell. The rule can then force more cells. The example follows one known answer and never tries an alternative.</p>
+<noscript>This viewer needs JavaScript. The two SVG figures and the CSV tables work independently.</noscript>
+<article class="card" id="walk">
+  <div class="flex split">
+    <div class="flex"><span class="badge" id="mode"></span><b id="chosen"></b></div>
+    <div class="flex mini"><span id="open"></span><span id="broken"></span></div>
+  </div>
+  <div class="steps">
+    <label class="stepNumber" for="where" id="stepNumber"></label>
+    <button type="button" id="prev" aria-label="Previous question">←</button>
+    <input id="where" type="range" min="0" max="5534" value="3219" step="1">
+    <button type="button" id="next" class="primary">Next →</button>
+  </div>
+  <div class="scroller" id="board"></div>
+  <div class="legend">
+    <span><i class="swatch live"></i>Live</span><span><i class="swatch quiet"></i>Dead</span>
+    <span><i class="swatch unknown"></i>Undecided</span><span><i class="swatch must"></i>At least one must flip</span>
+    <span><i class="swatch selected"></i>Next question</span>
+  </div>
+  <div class="caption">
+    <div><h3 id="why"></h3><p id="reason"></p></div>
+    <div class="detail" id="answer" aria-live="polite"></div>
+  </div>
+  <div class="bottom" style="margin-top:16px">
+    <button type="button" id="start">First question</button>
+    <button type="button" id="jump">Next backward jump</button>
+    <button type="button" id="cold">Next over budget</button>
+    <button type="button" id="example">Example</button>
+  </div>
+</article>
+<p class="note">The horizontal axis follows unrolled rows. One vertical strip holds ten independent cells, from the mirror at x = 0 to the open edge at x = 9. Undecided cells default to dead until assigned. Each bar counts violations at that row, including the exterior halo. Coordinates start at zero.</p>
+<section id="budget">
+  <small>02 &nbsp; The cost of leaving cells undecided</small>
+  <h2>When should an older question come first?</h2>
+  <p>After every decision, apply all one-equation implications. Normally choose a broken equation with the fewest cells in a necessary disjunction. When the number of open equations exceeds the threshold, ask about the oldest remaining cell instead.</p>
+  <div class="card">
+    <div class="budgetControls">
+      <label for="ship"><b>Ship</b><select id="ship"></select></label>
+      <label for="budgetSlide"><b>Threshold</b><input type="range" min="0" max="8" value="2" step="1" id="budgetSlide"><output id="budgetLabel"></output></label>
+    </div>
+    <div class="grid3" aria-live="polite">
+      <div><span class="big" id="numQ"></span><span class="mini">Binary questions</span></div>
+      <div><span class="big" id="saving"></span><span class="mini">Fewer than chronological</span></div>
+      <div><span class="big" id="numO"></span><span class="mini">Peak open equations</span></div>
+    </div>
+    <div id="budgetChart" class="scroller"></div>
+    <p class="subtle tight" id="compare"></p>
+  </div>
+  <p class="note">An equation is open when it touches a decided cell and still excludes some assignment to the other cells. The counts measure one successful path. They omit failed branches, indexing, and the cost of the implications. The chronological control also asks binary questions. It is different from the production row solver.</p>
+</section>
+<section id="corner">
+  <small>03 &nbsp; A limit on local reasoning</small>
+  <h2 id="cornerTitle">Six flips that work in every proper subset</h2>
+  <p>These switches affect disjoint equations within the 24 recorded rows. Every proper subset extends another 16 rows. Switching all of them together fails. The first 19 rows and all unmarked cells are fixed.</p>
+  <div class="card">
+    <div class="flex split">
+      <div class="flex"><label for="family"><b>Late family</b></label>
+        <select id="family"><option value="A">A · six cells</option><option value="B">B · five cells</option></select></div>
+      <div class="flex"><button type="button" id="none">No flips</button><button class="primary" type="button" id="full">All flips</button></div>
+    </div>
+    <div class="two" style="margin-top:20px">
+      <div>
+        <h3>Last five rows</h3>
+        <p class="subtle">Click an outlined cell to switch it. Solid outlines mark active flips. The mirror is on the left.</p>
+        <div id="cells"></div>
+        <p class="mini" id="flipList"></p>
+      </div>
+      <div><h3 id="gridTitle"></h3>
+        <p class="subtle">Each button selects a subset. A is the low bit. The number on the button is the mask.</p>
+        <div id="combos"></div>
+      </div>
+    </div>
+    <div id="caseResult" aria-live="polite"></div>
+  </div>
+  <p class="note">The first result is membership in the archived complete physical relation for this seed and a 16-row extension. The separate trial record, where present, describes a 40-row projected probe with a budget. A missing trial alone is inconclusive.</p>
+</section>
+<section id="scale">
+  <small>04 &nbsp; Comparing two length scales</small>
+  <h2>What repeats and what propagates</h2>
+  <p>The left panel compares signed changes at fixed columns on distant branches. The right panel starts with a known incoming history, supplies some rows from the other end and applies only direct rule implications. The populations and denominators differ.</p>
+  <div id="sig" class="scroller">@@SIGNALS@@</div>
+</section>
+<footer>All data are embedded. Derived from the saved llsss-ng records and seven supplied ships. The local note FRAGMENTS.md documents the definitions, controls and limits.</footer>
+</main>
+<script>
+"use strict";
+const data=@@DATA@@;
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString("en-US");
+const row=id=>Math.floor(id/10);
+const pos=id=>"("+row(id)+", "+(id%10)+")";
+const text=(x,y,s,size=12,col="#4a6269",anchor="middle")=>'<text x="'+x+'" y="'+y+'" fill="'+col+'" font-size="'+size+'" text-anchor="'+anchor+'">'+s+'</text>';
+const rect=(x,y,w,h,fill,r=2,stroke="none",width=1)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+const svg=(w,h,desc,contents)=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+desc+'">'+contents+'</svg>';
+const {seed,steps}=data.timeline;
+const when=new Map(),value=new Set();
+function remember(v,i){
+  const id=Math.abs(v)-1;
+  when.set(id,i);
+  if(v>0)value.add(id);
+}
+seed.forEach(v=>remember(v,-1));
+steps.forEach((s,i)=>s[6].forEach(v=>remember(v,i)));
+function choice(i){return Math.abs(steps[i][6][0])-1;}
+function show(i){
+  const [open,broken,lo,series,f,clause,answers]=steps[i];
+  const pick=choice(i),at=row(pick),free=f<0;
+  const t=Math.floor(f/11),x=f%11;
+  $("where").value=i;
+  $("where").setAttribute("aria-valuetext","Question "+(i+1));
+  $("stepNumber").textContent=fmt(i+1)+" of "+fmt(steps.length);
+  $("prev").disabled=i===0;$("next").disabled=i===steps.length-1;
+  $("mode").textContent=free?"Over budget":"Repair";
+  $("mode").className=free?"badge warm":"badge";
+  $("chosen").textContent="Ask "+pos(pick);
+  $("open").textContent=open+" open / 200 threshold";
+  $("broken").textContent=broken+" broken";
+  const w=66, dx=15, top=43;
+  const start=Math.max(0,Math.min(2120+32-w,Math.min(at-2,Math.max(at-w+3,lo-Math.floor((w-series.length)/2)))));
+  const left=57,base=219;
+  const cx=t=>left+(t-start)*dx;
+  let s="";
+  s+=text(12,18,"row",12,"#4a6269","start");
+  s+=text(11,top+12,"x",12,"#4a6269","start");
+  for(let j=0;j<10;j++)s+=text(40,top+dx*j+11,j,12);
+  for(let j=start;j<start+w;j++){
+    const x0=cx(j);
+    if(j%8===0){
+      s+=rect(x0-2,24,1,193,"#b4c8c3",0);
+      s+=text(x0+6,18,j,12);
+    }
+    if(j===at)s+=rect(x0,27,dx-2,8,"#cf520b",2);
+    for(let k=0;k<10;k++){
+      const id=j*10+k;
+      const known=when.has(id)&&when.get(id)<i;
+      const mark=clause.includes(id);
+      const color=pick===id?"#cf520b":known?(value.has(id)?"#096d63":"#cbdad7"):mark?"#fff5de":"#fff";
+      const stroke=pick===id?"#812f08":mark?"#c86621":known?"none":"#d5e0db";
+      s+=rect(x0,top+k*dx,dx-2,dx-2,color,1.65,stroke,mark?1.9:1);
+    }
+    let n=0;
+    if(j>=lo&&j-lo<series.length)n=parseInt(series[j-lo],16);
+    if(n)s+=rect(x0,base-5*n,dx-2,n*5,j===t?"#bf510d":"#607f81",1);
+    if(j===t)s+=text(x0+6,base+15,"▲",10,"#b64c15");
+  }
+  s+=rect(left,base,w*dx,1,"#abc2bd",0);
+  s+=text(11,base-4,"bad",12,"#4a6269","start");
+  $("board").innerHTML=svg(1060,238,"Recorded values before question "+(i+1)+", from row "+start+" through "+(start+w-1),s);
+  if(free){
+    $("why").textContent="Close an older gap";
+    $("reason").textContent="The number of open equations is above 200. Choose the earliest undecided cell, even if its own equation already holds.";
+  }else{
+    $("why").textContent="Repair the equation at row "+t+", x = "+x;
+    $("reason").textContent="Every valid completion changes at least one of "+clause.map(pos).join(", ")+". The local score puts "+pos(pick)+" first.";
+  }
+  $("answer").innerHTML='<strong>Recorded answer &nbsp;'+(answers[0]>0?"Live":"Dead")+'</strong><br>'+
+    (answers.length===1?"No additional cells forced.":fmt(answers.length-1)+" more "+(answers.length===2?"cell":"cells")+" forced by the rule.");
+}
+$("where").max=steps.length-1;
+const current=()=>Number($("where").value);
+$("where").oninput=()=>show(current());
+$("next").onclick=()=>show(Math.min(steps.length-1,current()+1));
+$("prev").onclick=()=>show(Math.max(0,current()-1));
+$("start").onclick=()=>show(0);
+$("example").onclick=()=>show(3219);
+function jump(test){
+  for(let k=1;k<=steps.length;k++){
+    let j=(current()+k)%steps.length;
+    if(test(j)){show(j);break;}
+  }
+}
+$("cold").onclick=()=>jump(j=>steps[j][4]===-1);
+$("jump").onclick=()=>jump(j=>j>0&&row(choice(j))<row(choice(j-1)));
+show(current());
+
+const thresholds=[100,110,125,150,175,200,300,400,800];
+$("budgetSlide").max=thresholds.length-1;
+for(const key of Object.keys(data.policies)){
+  const opt=document.createElement("option");
+  const [,rule,b,c,speed,p,width,edge]=key.match(/^((b\d+)s(\d+))-(\d*c)(\d+)-w(\d+)([a-z]+)/);
+  opt.value=key;opt.textContent=b.toUpperCase()+"/S"+c+" · "+speed+"/"+p+" · "+(edge==="bg"?"asymmetric":edge)+" "+width;
+  opt.selected=key.endsWith("2120");
+  $("ship").append(opt);
+}
+function budget(){
+  const policy=data.policies[$("ship").value],sel=Number($("budgetSlide").value);
+  const window=policy.window,threshold=thresholds[sel],chosen=policy["old"+threshold];
+  const [questions,peak]=chosen;
+  $("budgetLabel").textContent=fmt(Math.floor(window*threshold/100));
+  $("numQ").textContent=fmt(questions);
+  $("saving").textContent=(100*(1-questions/policy.rows[0])).toFixed(1)+"%";
+  $("numO").textContent=fmt(peak);
+  const keys=["rows",...thresholds.map(t=>"old"+t),"anywhere"];
+  const labels=["Rows",...thresholds.map(t=>fmt(Math.floor(window*t/100))),"Free"];
+  let s="";
+  for(let j=0;j<keys.length;j++){
+    const key=keys[j],v=policy[key],a=160+j*85;
+    const b=v[0]/policy.rows[0],p=v[1]/policy.anywhere[1];
+    if(j===sel+1)s+=rect(a-39,10,78,245,"#f0f6ed",6);
+    const alpha=(j===sel+1||j===0||j===keys.length-1)?1:0.62;
+    s+='<g opacity="'+alpha+'">';
+    const u=Math.max(2,74*b),h=Math.max(2,74*p);
+    s+=rect(a-16,105-u,32,u,"#087266",3);
+    s+=rect(a-16,216-h,32,h,"#b64c15",3);
+    s+='</g>';
+    s+=text(a,99-u,fmt(v[0]),13,"#075d50");
+    s+=text(a,210-h,fmt(v[1]),13,"#913c0f");
+    s+=text(a,241,labels[j],13,j===sel+1?"#075d50":"#4a6269");
+  }
+  s+=text(3,70,"Questions",14,"#085d50","start")+text(3,175,"Peak open",14,"#913c0f","start")+text(3,241,"Threshold",13,"#4a6269","start");
+  $("budgetChart").innerHTML=svg(1060,262,"Questions and peak open equations across thresholds",s);
+  $("compare").textContent="Rows uses chronological order ("+fmt(policy.rows[0])+" questions, "+fmt(policy.rows[1])+" peak open). Free always repairs ("+
+    fmt(policy.anywhere[0])+" questions, "+fmt(policy.anywhere[1])+" peak open). The selected policy returned to an older cell "+fmt(chosen[4])+" times.";
+}
+$("ship").onchange=budget;
+$("budgetSlide").oninput=budget;
+budget();
+
+let mask=63;
+const letter=i=>String.fromCharCode(65+i);
+function updateCorner(){
+  const item=data.cases[$("family").value];
+  const {records,sites,end}=item, order=sites.length,max=records.length-1;
+  const [m,idx,q,work,ok,cap]=records[mask];
+  $("cornerTitle").textContent=(order===6?"Six":"Five")+" flips that work in every proper subset";
+  $("gridTitle").textContent=fmt(max)+" of "+fmt(max+1)+" subsets extend";
+  let cells="<span>x</span>";
+  for(let i=0;i<10;i++)cells+="<span>"+i+"</span>";
+  for(let t=19;t<=23;t++){
+    cells+="<span>"+t+"</span>";
+    for(let x=0;x<10;x++){
+      const k=sites.findIndex(a=>a[0]===t&&a[1]===x);
+      const flipped=k>=0 && !!(mask&(1<<k));
+      const live=Boolean(end[t-19]&(1<<x))!==flipped;
+      const label="Row "+t+", x = "+x+", "+(live?"live":"dead");
+      const style=' class="sq '+(live?'dark':'light')+'" title="'+label+'"';
+      if(k>=0)cells+='<button type="button"'+style+' aria-label="Flip '+letter(k)+', '+label+'" aria-pressed="'+flipped+'" data-bit="'+k+'">'+letter(k)+'</button>';
+      else cells+='<i'+style+'></i>';
+    }
+  }
+  $("cells").innerHTML=cells;
+  let buttons="";
+  for(let i=0;i<=max;i++)buttons+='<button type="button" class="'+(i===max?"failed":"")+'" aria-pressed="'+(mask===i)+'" data-mask="'+i+'">'+i+'</button>';
+  $("combos").innerHTML=buttons;
+  const flips=sites.map((q,k)=>mask&(1<<k)?letter(k)+" ("+q.join(", ")+")":"").filter(Boolean);
+  $("flipList").textContent=flips.length?"Active flips · "+flips.join("   "):"Original record, all switches off";
+  const result=idx===null?"No 16-row continuation":"Extends by at least 16 rows · record "+fmt(idx);
+  const status=q===null?"No corresponding chronological trial was recorded.":
+    "Trial "+fmt(q)+" · "+fmt(work)+(work===1?" choice":" choices")+" · "+(cap?"budget stop":ok?"kept":"rejected")+".";
+  $("caseResult").className=idx===null?"absent":"";
+  $("caseResult").innerHTML="<p><strong>"+result+"</strong></p><p>"+status+"</p>";
+}
+$("family").onchange=()=>{mask=data.cases[$("family").value].records.length-1;updateCorner();};
+$("none").onclick=()=>{mask=0;updateCorner();};
+$("full").onclick=()=>{mask=data.cases[$("family").value].records.length-1;updateCorner();};
+$("cells").onclick=e=>{
+  if(e.target.dataset.bit===undefined)return;
+  mask^=1<<Number(e.target.dataset.bit);updateCorner();
+  $("cells").querySelector('[data-bit="'+e.target.dataset.bit+'"]').focus({preventScroll:true});
+};
+$("combos").onclick=e=>{
+  if(e.target.dataset.mask===undefined)return;
+  mask=Number(e.target.dataset.mask);updateCorner();
+  $("combos").querySelector('[data-mask="'+mask+'"]').focus({preventScroll:true});
+};
+updateCorner();
+</script>
+</body>
+</html>

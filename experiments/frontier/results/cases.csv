@@ -1,0 +1,8 @@
+case,rule,k,p,edge,bits,dy,width,span,population
+b36s125-c6-w15odd-span249,B36/S125,1,6,odd,8,-1,15,249,141
+b36s125-c6-w16even-span296,B36/S125,1,6,even,8,-1,16,296,206
+b36s245-2c5-w19odd-span402,B36/S245,2,5,odd,10,-2,19,402,467
+b36s245-3c8-w20even-span2120,B36/S245,3,8,even,10,-3,20,2120,1376
+b3s23-3c7-w29odd-span959,B3/S23,3,7,odd,15,-3,29,959,702
+b3s23-c5-w11bg-span442,B3/S23,1,5,bg,11,-1,11,442,257
+b3s23-c6-w12bg-span974,B3/S23,1,6,bg,12,-1,12,974,409

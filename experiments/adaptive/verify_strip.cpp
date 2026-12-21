@@ -1,4 +1,5 @@
-// Standalone finite refutation of a Life or HighLife ship in a strip.
+// Standalone finite refutation of a Life, HighLife or B36/S245 ship.
+// Use -DHIGHLIFE or -DB36S245 to select the other rules.
 // No solver headers or precomputed solver tables. Compile with, e.g.
 // g++ -O3 -std=c++20 -march=native -fopenmp -DWIDTH=12 verify_strip.cpp
 // ./a.out bg 16 512
@@ -8,10 +9,13 @@
 // gives a feasible prefix at EVERY height. We try to rule out even a
 // prefix long enough to reach the specified cut, allowing blank padding.
 // A surviving branch at that cut is inconclusive.
+// With --window, start at a supplied 2p-row suffix of an active
+// history. Allow a blank first choice and check continuations only.
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <bit>
+#include <charconv>
 #include <cstdlib>
 #include <cstdint>
 #include <iostream>
@@ -38,13 +42,19 @@ using Word = std::uint64_t;
 constexpr int width = WIDTH, period = PERIOD, jump = JUMP;
 constexpr int start = 2 * period, known = period - jump;
 static_assert(width >= 6 && width <= 12);
-static_assert(period == 7 || period == 8);
+static_assert(period == 7 || period == 8 || period == 9);
 static_assert(jump >= 1 && 2 * jump < period && std::gcd(jump, period) == 1);
 #ifdef HIGHLIFE
 constexpr bool highlife = true;
 #else
 constexpr bool highlife = false;
 #endif
+#ifdef B36S245
+constexpr bool b36s245 = true;
+#else
+constexpr bool b36s245 = false;
+#endif
+static_assert(!highlife || !b36s245, "select one rule");
 constexpr int n = 1 << width;
 enum Edge { background, odd, even };
 
@@ -116,9 +126,14 @@ struct Life {
     const auto one = ((u ^ v) & ~(w | r)) | ((w ^ r) & ~(u | v));
     const auto valid = (4U * n - 1) ^ (edge != background);
     unsigned result = one & (low | y);
-    // HighLife additionally gives birth with six neighbors. Exactly
-    // three of the four carries must be set and the low bit clear.
-    if constexpr(highlife) {
+    if constexpr(b36s245) {
+      // Two carries mean four or five neighbors. With one carry
+      // the result is live for birth at three or survival at two.
+      const auto two = ((u ^ v) & (w ^ r)) | (u & v & ~(w | r)) | (w & r & ~(u | v));
+      result = (one & (low ^ y)) | (two & y);
+    }
+    // Birth with six neighbors requires exactly three carries.
+    if constexpr(highlife || b36s245) {
       const auto three = ((u ^ v) & w & r) | ((w ^ r) & u & v);
       result |= three & ~(low | y);
     }
@@ -140,7 +155,10 @@ struct Life {
       int neighbors = 0;
       for(int j = i - 1; j <= i + 1; ++j)
         neighbors += cell(a, j) + cell(c, j) + (i == j ? 0 : cell(b, j));
-      if(neighbors == 3 || (neighbors == 2 && cell(b, i)) || (highlife && neighbors == 6 && !cell(b, i)))
+      const bool alive = cell(b, i);
+      const bool birth = neighbors == 3 || ((highlife || b36s245) && neighbors == 6);
+      const bool survival = neighbors == 2 || (b36s245 ? neighbors == 4 || neighbors == 5 : neighbors == 3);
+      if(alive ? survival : birth)
         result |= 1U << (i + 1);
     }
     return result;
@@ -255,8 +273,12 @@ struct Check {
   std::vector<Level> profile;
   std::vector<Prefix> pending;
   int remaining = 0;
-  Check(const Tables& rules, int stop, std::atomic<bool>& flag)
-    : tb(rules), limit(stop), survivor(flag), stack(stop + 1), path(stop + 1), profile(stop + 1) {}
+  const bool require_first;
+  Check(const Tables& rules, int stop, std::atomic<bool>& flag, const std::array<int, start>& rows, bool window)
+    : tb(rules), limit(stop), survivor(flag), stack(stop + 1), path(stop + 1), profile(stop + 1),
+      require_first(!window) {
+    std::copy(rows.begin(), rows.end(), path.begin());
+  }
 
   bool extend(int h, const Ring& state, Ring& child, int x) {
     // The chosen x must evolve to one of the rows k places
@@ -330,7 +352,7 @@ struct Check {
     }
     bool saved = false;
     ring[0]->each([&](int x) {
-      if(x < first || (!x && h == start) || survivor.load(std::memory_order_relaxed))
+      if(x < first || (!x && h == start && require_first) || survivor.load(std::memory_order_relaxed))
         return;
       if constexpr(!split) {
         // A handful of top-level prefixes can dominate the entire
@@ -370,29 +392,46 @@ struct Check {
 } // namespace
 
 int main(int argc, char** argv) {
-  if(argc != 4) {
-    std::cerr << "usage: verify_strip bg|odd|even THREADS CUTOFF\n";
+  const bool window = argc == 5 + start && std::string(argv[4]) == "--window";
+  if(argc != 4 && !window) {
+    std::cerr << "usage: verify_strip bg|odd|even THREADS CUTOFF [--window " << start << " decimal rows]\n";
     return 2;
   }
   const std::string edge = argv[1];
   const int threads = std::stoi(argv[2]), limit = std::stoi(argv[3]);
   if((edge != "odd" && edge != "even" && edge != "bg") || threads < 1 || limit <= split_at || limit > 2048)
     return 2;
+  std::array<int, start> rows{};
+  if(window) {
+    for(int i = 0; i < start; ++i) {
+      const std::string token(argv[5+i]);
+      const auto end = token.data()+token.size();
+      const auto parsed = std::from_chars(token.data(), end, rows[i]);
+      if(parsed.ec != std::errc{} || parsed.ptr != end || rows[i] < 0 || rows[i] >= n)
+        return 2;
+    }
+  }
   omp_set_num_threads(threads);
   const auto begin = omp_get_wtime();
   const Tables tb(edge == "odd" ? odd : edge == "even" ? even : background);
   tb.verify();
-  const auto allowed = tb.preimage(0, 0, 0);
+  // Reconstruct from the physical rows alone. The first p-k
+  // unknowns each have an output inside the supplied window.
+  std::array<Set, known> allowed;
+  for(int i = 0; i < known; ++i)
+    allowed[i] = tb.preimage(rows[i], rows[i+period], rows[i+period+jump]);
+  const int first_rows = allowed[0].size() - int(!window);
   Set all{};
   all.bits.fill(~Word{0});
   Ring ring;
   for(int i = 0; i < period; ++i)
-    ring[i] = i < known ? &allowed : &all;
+    ring[i] = i < known ? &allowed[i] : &all;
   std::atomic<bool> survivor{false};
   std::cout << "width " << width << " edge " << edge << " cutoff " << limit << " threads " << threads
-            << " rule " << (highlife ? "B36/S23" : "B3/S23") << " speed " << jump << "c/" << period << '\n';
-  std::cout << "table time " << omp_get_wtime() - begin << " s, first rows " << allowed.size() - 1 << '\n' << std::flush;
-  Check front(tb, limit, survivor);
+            << " rule " << (b36s245 ? "B36/S245" : highlife ? "B36/S23" : "B3/S23")
+            << " speed " << jump << "c/" << period << '\n';
+  std::cout << "table time " << omp_get_wtime() - begin << " s, first rows " << first_rows << '\n' << std::flush;
+  Check front(tb, limit, survivor, rows, window);
   front.run<true>(start, ring);
   auto& seeds = front.pending;
   std::vector<Prefix> next;
@@ -402,7 +441,7 @@ int main(int argc, char** argv) {
   std::cout << "split into " << seeds.size() << " prefixes in " << omp_get_wtime() - begin << " s\n" << std::flush;
 #pragma omp parallel
   {
-    Check check(tb, limit, survivor);
+    Check check(tb, limit, survivor, rows, window);
     while(!seeds.empty()) {
       Word local = 0;
 #pragma omp for schedule(dynamic, 1)
@@ -448,8 +487,10 @@ int main(int argc, char** argv) {
     if(profile[h].kept)
       deepest = h;
   }
-  if(!survivor && (profile[start + 1].choices != Word(allowed.size() - 1) || profile[split_at].kept != initial))
+  if(!survivor && (profile[start + 1].choices != Word(first_rows) || profile[split_at].kept != initial))
     throw std::logic_error("incomplete top levels");
+  if(window)
+    std::cout << "window ";
   std::cout << (survivor ? "inconclusive" : "empty") << " " << edge << " " << width << " choices " << choices
             << " kept " << kept << " deepest " << deepest << " wall " << omp_get_wtime() - begin << " s\n";
   return survivor ? 1 : 0;

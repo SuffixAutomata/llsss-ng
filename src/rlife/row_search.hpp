@@ -9,10 +9,16 @@
 #include <deque>
 #include <mutex>
 #include <type_traits>
+#ifdef RLIFE_VALLEY
+#include "valley.hpp"
+#endif
 
 namespace rlife::llsss::rows {
 
 struct alignas(64) Counts {
+#ifdef RLIFE_VALLEY
+  Valley valley;
+#endif
   std::size_t deepest = 0;
   std::uint64_t jobs = 0, choices = 0, kept = 0, loops = 0, joins = 0, deferred = 0;
   std::uint64_t reordered = 0, phase_trials = 0;
@@ -36,6 +42,11 @@ struct alignas(64) Counts {
 };
 
 using RecordCallback = std::function<void(const Row*, std::size_t)>;
+
+using FrontierRecord = std::function<void(const std::vector<WideRow>&)>;
+std::vector<WideRow> search_frontier(const Options& options, const Order& order, const RuleTable& rule, unsigned bits,
+                                 std::size_t end, Counts& counts, std::vector<std::vector<Word>>& queue, FrontierProgress& progress,
+                                 const std::function<void(const Counts&)>& checkpoint, const FrontierRecord& record);
 
 struct LatticeOrder;
 std::vector<Row> search_lattice(const Options& options, const LatticeOrder& order, const RuleTable& rule, std::size_t end,
@@ -557,9 +568,17 @@ template <class Cycle, class Layout = Order> class Search {
       }
 
       auto& child = frames[h + 1];
+#ifdef RLIFE_VALLEY
+      const auto depth = h+1-2*p_;
+      counts.valley.attempt(depth);
+#endif
       if(!cycle_.extend(path.data() + h, root, end_ - h, here.state, child.state, x))
         continue;
       ++counts.kept;
+#ifdef RLIFE_VALLEY
+      ++counts.valley.levels[depth].kept;
+      counts.valley.levels[depth].gap += child.state.offset < 0;
+#endif
       if(child.state.offset < 0) {
         // The later row was written at h+1. Only after filling h
         // can we check for a return or enter a repeated window.
@@ -627,6 +646,10 @@ template <class Cycle, class Layout = Order> class Search {
         continue;
       }
       ++h;
+#ifdef RLIFE_VALLEY
+      if constexpr(classic && projected)
+        counts.valley.observe(depth, path.data()+h, p_, child.state);
+#endif
       cycle_.prioritize(child.state, h % p_, h, free, child.zeros);
     }
   }
@@ -713,6 +736,14 @@ public:
         cycle_.restore(pending_);
     }
     do {
+#ifdef RLIFE_VALLEY
+      const auto baseline = counts.choices;
+      const auto env = std::getenv("RLIFE_VALLEY_INTERVAL");
+      if(!classic || !projected || options_.return_by || order_.tile != 1 || !env || !std::stoull(env))
+        throw std::invalid_argument("valley build requires open coprime projected rows and RLIFE_VALLEY_INTERVAL");
+      for(int i = 0; i < workers_; ++i)
+        counts_[i].valley.start(baseline, i, std::stoull(env));
+#endif
       deadline_ = Clock::now() + std::chrono::seconds(options_.checkpoint_seconds);
       pausing_ = false;
       if(workers_ == 1)
@@ -721,8 +752,12 @@ public:
         execute_indexed_tasks(workers_, workers_, this, [](void* ctx, std::size_t, std::size_t index) {
           static_cast<Search*>(ctx)->worker(index);
         });
-      for(auto& c : counts_) {
+      for(auto& c : counts_)
         counts.add(c);
+#ifdef RLIFE_VALLEY
+      Valley::publish(counts_, options_.savedir, baseline, counts.choices);
+#endif
+      for(auto& c : counts_) {
         c = {};
       }
       if(!pausing_ || stop_)

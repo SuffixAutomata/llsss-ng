@@ -1,0 +1,22 @@
+# series tag p k free symmetry rule path-relative-to-build/wave
+E20 h266 8 3 10 even B36/S245 newarm/build/verify-a30/frontier_latest
+E20 h506 8 3 10 even B36/S245 newarm/build/pilot-a30/bak506
+E20 h826 8 3 10 even B36/S245 pilot-x30/frontier_latest
+E20 h1106 8 3 10 even B36/S245 newarm/build/pilot-a30/bak1154
+E20 h1370 8 3 10 even B36/S245 newarm/build/pilot-a30/s1370
+E20 h1514 8 3 10 even B36/S245 newarm/build/pilot-a30/s1514-226421610016
+E20 h1682 8 3 10 even B36/S245 newarm/build/pilot-a30/s1682-403627754412
+E20 h1874 8 3 10 even B36/S245 newarm/build/pilot-a30/s1874-580103509020
+O25 h28 9 4 13 odd B36/S245 pilot-245-4c9-o25/frontier_latest
+O25 h28a 9 4 13 odd B36/S245 pilot-o25-r12/h28-mixed-a
+O25 h28b 9 4 13 odd B36/S245 pilot-o25-r12/h28-mixed-b
+O25 h28c 9 4 13 odd B36/S245 pilot-o25-r12/late-mix
+O25 h46a 9 4 13 odd B36/S245 pilot-o25-r12/h46-mixed-a
+O25 h46b 9 4 13 odd B36/S245 pilot-o25-r12/h46-mixed-b
+O25 h64a 9 4 13 odd B36/S245 pilot-o25-r12/h64-mixed-a
+O25 h82a 9 4 13 odd B36/S245 pilot-o25-r12/h82-mixed-a
+O25 h442 9 4 13 odd B36/S245 pilot-o25-r12/frontier_latest
+O21 h218 8 3 11 odd B36/S245 pilot-245-3c8-o21/frontier_latest
+O21 h330 8 3 11 odd B36/S245 pilot-o21-r12/frontier_latest
+A12 h154 8 3 12 bg B36/S245 pilot-245-3c8-a12/frontier_latest
+L27 h24 7 3 14 odd B3/S23 pilot-life-3c7-27odd/frontier_latest

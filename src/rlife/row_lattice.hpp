@@ -17,7 +17,7 @@ inline bool glide(EdgeMode edge) {
 // A spatial step in q costs exactly p slots. Two such steps restore
 // diagonal parity. A glide pairs phases t and t+p/2 at the SAME W.
 struct LatticeOrder {
-  static constexpr int max_period = Order::max_period;
+  static constexpr int max_period = Order::row_limit;
   const int p, tile, scale, stride;
   const EdgeMode edge;
   const bool paired, odd;

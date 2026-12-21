@@ -1,0 +1,5 @@
+#C Guided partition replay of eight separated copies of 3c9-w3odd.rle.
+#C Least period 9, displacement (0,-3), width 39, return at W = 27.
+x = 39, y = 4, rule = B2ce4t/S01c2ce6i
+bo4bo4bo4bo5bo4bo4bo4bo$obo2bobo2bobo2bobo3bobo2bobo2bobo2bobo2$bo4bo
+4bo4bo5bo4bo4bo4bo!

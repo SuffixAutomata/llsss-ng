@@ -10,7 +10,7 @@ CPPFLAGS ?=
 LDFLAGS ?=
 
 TARGET := rlife
-SOURCES := src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp src/rlife/lattice_cycle.cpp
+SOURCES := src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp src/rlife/frontier.cpp src/rlife/lattice_cycle.cpp
 OBJECTS := $(SOURCES:.cpp=.o) src/rlife/indexed_executor.o
 HEADERS := $(wildcard src/rlife/*.hpp)
 
@@ -49,11 +49,17 @@ build/lattice_regression: tests/lattice_regression.cpp $(HEADERS)
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc $< $(LDFLAGS) -o $@
 
-test: $(TARGET) build/structural_regression build/boundary_regression build/lattice_regression
+build/frontier_projection: tests/frontier_projection.cpp $(HEADERS)
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc $< $(LDFLAGS) -o $@
+
+test: $(TARGET) build/structural_regression build/boundary_regression build/lattice_regression build/frontier_projection
 	bash tests/search_regression.sh ./$(TARGET)
 	./build/structural_regression
 	./build/boundary_regression
 	./build/lattice_regression
+	./build/frontier_projection
 	python3 tests/lattice_rows.py ./$(TARGET)
 	python3 tests/boundary_search.py ./$(TARGET)
 	python3 tests/adaptive_checkpoint.py ./$(TARGET)
+	python3 tests/frontier.py ./$(TARGET)

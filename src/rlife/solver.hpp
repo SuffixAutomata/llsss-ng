@@ -84,7 +84,34 @@ enum class PartialMode { None, Final, Every, Record };
 // place and append new modes so older checkpoint configurations retain their
 // meaning.
 enum class SaveMode { None, Final, Every, Pause };
-enum class ReturnPlan { Fixed, Adaptive, Rows, Slices };
+enum class ReturnPlan { Fixed, Adaptive, Rows, Slices, Frontier };
+enum class FrontierOrder { Chronological, Projected, Irregular, Cycle };
+
+struct FrontierProgress {
+  unsigned probe = 0;
+  std::size_t goal = 0;
+};
+
+struct FrontierOptions {
+  static constexpr unsigned automatic = ~0U;
+  static constexpr unsigned scaled_pairs = ~1U;
+  static constexpr unsigned delayed_pairs = ~2U;
+  static constexpr unsigned max_step = 32, max_probe = 64;
+  unsigned step = 12, lookahead = automatic, target = 262144, cache = 65536;
+  unsigned until = 0; // Invocation only. A saved frontier can advance on resume.
+  unsigned pairs = automatic;
+  FrontierOrder order = FrontierOrder::Projected;
+  // A nonzero explicit threshold can carry a table across several
+  // choices. Keep that chain in one worker until a contiguous cut.
+  bool explicit_limit() const { return pairs <= 128; }
+  bool can_share() const { return !explicit_limit() || !pairs; }
+  void validate() const {
+    if(pairs != automatic && pairs != scaled_pairs && pairs != delayed_pairs && !explicit_limit())
+      throw std::runtime_error("frontier pairs must be auto, scaled, delayed or 0..128");
+    if(!step || step > max_step || (lookahead != automatic && lookahead > max_probe) || !target)
+      throw std::runtime_error("frontier requires step 1..32, lookahead 0..64 and positive target");
+  }
+};
 
 struct Options {
   std::string rule = "S23/B3";
@@ -108,6 +135,7 @@ struct Options {
   unsigned probe_returns = 0;
   std::optional<unsigned> terminal_rows;
   ReturnPlan return_plan = ReturnPlan::Fixed;
+  FrontierOptions frontier;
   [[nodiscard]] bool terminal_search() const {
     return return_by || probe_returns || return_plan != ReturnPlan::Fixed;
   }
@@ -386,10 +414,20 @@ Alternatively supply <geometry> <start> with a padded logical width.
   --return-by N              find any completion by W position N from a blank start
   --probe-returns N          try an early completion every N W tiles from a blank start
   --adaptive-returns         adapt the search for one ship, optionally with --return-by
-                             use =rows or =slices to select the algorithm
+                             use =rows, =slices or =frontier to select the algorithm
+                             frontier allows orthogonal 0 < 2k < p <= 9,
+                             a background right edge and up to 20 free bits
                              diagonal and glide rows allow 0 < k < p <= 8,
                              a background right edge and up to 12 encoded bits
                              implies bcaf. Slices omit partials. Use --save pause for resume
+  --frontier-step N          advance 1..32 rows per breadth-first round (default: 12, cycle: p)
+  --frontier-until H         pause at queue depth H without requiring a blank return
+  --frontier-lookahead N     survival test of 0..64 rows or auto (default)
+  --frontier-target N        target queued prefixes for adaptive lookahead (default: 262144)
+  --frontier-cache N         recent rolling windows to remember (default: 65536, 0 off)
+  --frontier-order MODE      chronological, projected (default), irregular or cycle
+                             irregular and cycle require coprime speed
+  --frontier-pairs MODE      shared lower rows for 2k < p < 3k (auto, scaled, delayed or 0..128)
   --checkpoint-seconds N     refresh an adaptive checkpoint every N seconds
   --terminal-rows N          cap free rows in the final join (0..3p, adaptive slices up to 4p)
   -h, --help                 show this help
@@ -611,6 +649,54 @@ inline Options parse_cli(int argc, char** argv) {
       options.return_plan = ReturnPlan::Rows;
     } else if(current == "--adaptive-returns=slices") {
       options.return_plan = ReturnPlan::Slices;
+    } else if(current == "--adaptive-returns=frontier") {
+      options.return_plan = ReturnPlan::Frontier;
+    } else if(current == "--frontier-pairs") {
+      options.explicitly_set.insert(current);
+      const std::string_view mode = index < argc ? argv[index] : "";
+      if(mode == "auto" || mode == "scaled" || mode == "delayed") {
+        ++index;
+        options.frontier.pairs = mode == "auto" ? FrontierOptions::automatic :
+                                 mode == "scaled" ? FrontierOptions::scaled_pairs : FrontierOptions::delayed_pairs;
+      } else {
+        options.frontier.pairs = unsigned_integer(current, true);
+        if(!options.frontier.explicit_limit())
+          throw std::runtime_error("--frontier-pairs must be auto, scaled, delayed or 0..128");
+      }
+    } else if(current == "--frontier-order") {
+      options.explicitly_set.insert(current);
+      const auto value = argument(current);
+      if(value == "chronological")
+        options.frontier.order = FrontierOrder::Chronological;
+      else if(value == "projected")
+        options.frontier.order = FrontierOrder::Projected;
+      else if(value == "irregular")
+        options.frontier.order = FrontierOrder::Irregular;
+      else if(value == "cycle")
+        options.frontier.order = FrontierOrder::Cycle;
+      else
+        throw std::runtime_error("--frontier-order needs chronological, projected, irregular or cycle");
+    } else if(current == "--frontier-step" || current == "--frontier-until" || current == "--frontier-lookahead" ||
+              current == "--frontier-target" || current == "--frontier-cache") {
+      options.explicitly_set.insert(current);
+      auto& f = options.frontier;
+      if(current == "--frontier-step")
+        f.step = unsigned_integer(current);
+      else if(current == "--frontier-until")
+        f.until = unsigned_integer(current);
+      else if(current == "--frontier-lookahead") {
+        if(index < argc && std::string_view(argv[index]) == "auto") {
+          ++index;
+          f.lookahead = FrontierOptions::automatic;
+        } else {
+          f.lookahead = unsigned_integer(current, true);
+          if(f.lookahead > FrontierOptions::max_probe)
+            throw std::runtime_error("--frontier-lookahead must be auto or 0..64");
+        }
+      } else if(current == "--frontier-target")
+        f.target = unsigned_integer(current);
+      else
+        f.cache = unsigned_integer(current, true);
     } else if(current == "--terminal-rows") {
       options.terminal_rows = unsigned_integer(current, true);
     } else if(current == "--threads") {
@@ -655,7 +741,7 @@ inline Options parse_cli(int argc, char** argv) {
         options.partial_mode != PartialMode::Record))
       throw std::runtime_error("terminal search requires a fresh BCAF search, halt on completion, no --halts or periodic/final partials, and only adaptive searches allow --save pause");
     options.bcaf = true;
-    if(!options.explicitly_set.contains("save") && !options.checkpoint_seconds)
+    if(!options.explicitly_set.contains("save") && !options.checkpoint_seconds && !options.frontier.until)
       options.save_mode = SaveMode::None;
     if(!options.explicitly_set.contains("partials"))
       options.partial_mode = PartialMode::None;
@@ -722,6 +808,9 @@ public:
           throw std::runtime_error("cannot create save directory " + directory.string() + ": " + error.message());
       }
     }
+    if(options_.return_plan != ReturnPlan::Frontier &&
+       std::ranges::any_of(options_.explicitly_set, [](const auto& key) { return key.starts_with("--frontier-"); }))
+      throw std::runtime_error("--frontier-* options require --adaptive-returns=frontier");
     if(options_.checkpoint_seconds && (options_.return_plan == ReturnPlan::Fixed || options_.save_mode != SaveMode::Pause))
       throw std::runtime_error("--checkpoint-seconds requires adaptive search with --save pause");
     // Keep the complete search token in checkpoints. Resolve its width only
@@ -1017,6 +1106,7 @@ private:
   std::size_t saved_return_cut_ = no_cut, saved_probe_cut_ = no_cut;
   std::chrono::steady_clock::time_point next_checkpoint_{};
   std::vector<std::vector<std::uint64_t>> row_jobs_;
+  FrontierProgress frontier_progress_;
   std::uint64_t row_choices_ = 0, row_kept_ = 0, row_phase_trials_ = 0;
   ReturnSchedule schedule_;
   std::size_t confirmed_through_ = 0;

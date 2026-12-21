@@ -1,0 +1,44 @@
+#C B36/S245 2c/5 odd, verified all-phase width 19, active span 1191
+#C LLSSS odd19 batch, first seen in run09
+x = 19, y = 238, rule = B36/S245
+3b3o7b3o$2b5o5b5o$b2o2b2o5b2o2b2o$bobo2b2o3b2o2bobo$2bo2b2ob3ob2o2bo$4
+b2ob5ob2o$2b4ob5ob4o$5b3o3b3o$3bobo7bobo$8b3o$2b4o2bobo2b4o$2bob3o5b3o
+bo$3bo2b2obob2o2bo$5b9o$2b4obo3bob4o$o5bo5bo5bo$bo2bobobobobobo2bo$3bo
+bo7bobo$o2bo11bo2bo$b2obobo5bobob2o$bo2bo2bo3bo2bo2bo$2o3bobo3bobo3b2o
+2$2o2b4o3b4o2b2o$bobo2bobobobo2bobo$o2bobob2ob2obobo2bo$4bo2b2ob2o2bo$
+2bo5bobo5bo$2b2o2bob3obo2b2o$3bobob2ob2obobo$bo6bobo6bo$bob2ob2o3b2ob2
+obo$2bobob2o3b2obobo$2bo13bo$2bo13bo$4bo9bo$2b2obo7bob2o$b2o2bo7bo2b2o
+$2bo3bo5bo3bo$b2o4b2ob2o4b2o$bobobo3bo3bobobo$3b3obobobob3o$2bo5bobo5b
+o$3bo2bo2bo2bo2bo$6bo2bo2bo$2bo2b2o5b2o2bo$b2obo2bo3bo2bob2o$b2o13b2o$
+3bo11bo$2bobo9bobo$3bo11bo$4b2o7b2o$3bo2bo5bo2bo$2bo2bo7bo2bo$4b3o5b3o
+$b6obobob6o$3b2o3b3o3b2o$3b2o9b2o$7bobobo$4bo4bo4bo$4b2obo3bob2o$2b2o3
+b5o3b2o$bo3bo2bobo2bo3bo$b2obobob3obobob2o$bo3b2o5b2o3bo$o3bo4bo4bo3bo
+$4o2bob3obo2b4o$2b2o2bob3obo2b2o$8b3o$3b3o7b3o$b5o7b5o$5b2o5b2o$6bo5bo
+$bo2b2o7b2o2bo$4b2o7b2o$3b4obobob4o$4bo2b2ob2o2bo$5bobo3bobo$4b2o2bobo
+2b2o$5bo2bobo2bo$8bobo$7bobobo$9bo$5b9o$6b3ob3o$4bo4bo4bo$3b2o2bobobo2
+b2o$3b5o3b5o$2bob2o2bobo2b2obo$bobo4bobo4bobo$2bo3bob3obo3bo$2bo4bo3bo
+4bo2$6b2obob2o$4bo9bo$4bo2bo3bo2bo$3b2obo5bob2o$3b3obo3bob3o$3bob3o3b3
+obo$4b3ob3ob3o$3bob2o5b2obo$2b2ob2obobob2ob2o$3bob4ob4obo$5bob2ob2obo$
+4b2o7b2o$3bob2o2bo2b2obo$b5o3bo3b5o$2bob2o3bo3b2obo$bobob2o5b2obobo$3b
+3o2b3o2b3o$3bo5bo5bo$2bo3b3ob3o3bo$2bobob3ob3obobo$4bob2o3b2obo$5bob5o
+bo$2b2ob2o5b2ob2o$2b2ob3o3b3ob2o$bob3o2bobo2b3obo$b2o13b2o$2bo13bo$2b6
+o3b6o$3bob2o5b2obo$4b4o3b4o$8b3o$b5o7b5o$2bobo9bobo$b2o3bob3obo3b2o$3b
+o2bo5bo2bo$4b5ob5o$3b3o2bobo2b3o$4b3o5b3o$2b2ob2ob3ob2ob2o$bo2bo3bobo3
+bo2bo$2bo6bo6bo$b2o5bobo5b2o$3b2o2b5o2b2o$5b2o5b2o$6b2obob2o$4b2ob2ob2
+ob2o$5b2ob3ob2o$4b3obobob3o$5b2obobob2o$2b2obob2ob2obob2o$3bo3bo3bo3bo
+$3b3o7b3o$2bo3bo2bo2bo3bo$2b2o2bob3obo2b2o$4bob7obo$5bobo3bobo$4bobobo
+bobobo$4bo3bobo3bo$4bobo2bo2bobo$5bo2b3o2bo$3b3o2b3o2b3o$2b2o2bo5bo2b2
+o$2b3obo5bob3o$3b5o3b5o$2bob4o3b4obo$5bobobobobo$3b3o7b3o$3bo2b7o2bo$5
+bo3bo3bo$3bo11bo$3bo2bobobobo2bo$bo15bo$3b3o2b3o2b3o$b7o3b7o$bobo2b2o3
+b2o2bobo$2bo5b3o5bo$4bobobobobobo$3bob2o5b2obo$2b2o3bobobo3b2o$4b3o5b3
+o$2b3o9b3o2$5bo7bo$2b6o3b6o$3bo2bo5bo2bo$4bo9bo$3b5o3b5o$5bo7bo$2bobob
+o5bobobo$5b2o5b2o$4bob2o3b2obo$4bo9bo$2bo2bo7bo2bo$4bobo5bobo$bo2bobo5
+bobo2bo$bo2b3o5b3o2bo$3bo11bo$3b2o9b2o$3bo11bo$5bo7bo$4bobo5bobo$7bo3b
+o$4bo3b3o3bo$8bobo$6bobobobo$5b9o$4bo2bobobo2bo$2b2o2bobobobo2b2o$2bo2
+b3obob3o2bo$2b4o7b4o$bo2bo2bobobo2bo2bo$6b2o3b2o$bobo4bobo4bobo$bo4bo2
+bo2bo4bo$bo2bobo5bobo2bo$2b2ob2o2bo2b2ob2o$6bo5bo$7bobobo$3bo3bo3bo3bo
+$2bo3bo5bo3bo$3bo2bobobobo2bo$2bobobo5bobobo$3bob2o5b2obo$4b4o3b4o$4b2
+o7b2o$4b2o7b2o$3b3o7b3o$5bobo3bobo$2bo2bo7bo2bo$3b2o9b2o$3bobo7bobo$3b
+o2bob3obo2bo$6b7o$4b2o3bo3b2o$3bo3b5o3bo$3b2obo2bo2bob2o$4bobob3obobo$
+5bob2ob2obo$7b5o$6b2obob2o$6bob3obo$6bob3obo$4bo2b2ob2o2bo$5bobo3bobo$
+7bo3bo!

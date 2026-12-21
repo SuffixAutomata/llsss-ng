@@ -1,0 +1,4 @@
+trial,machine,workers,case,mode,seconds,choices,Mchoices_s,kept,deepest,height,RSS_MiB,peak,probes,duplicates,reordered,reused
+1,x86_64,16,high12,step16,6.22623,511695227,82.184,174316970,172,,621.77,6844878,0,0,0,0
+2,x86_64,16,high12,step12,6.2754,511695227,81.54,174316970,172,,582.2,5641867,0,0,0,0
+3,x86_64,16,high12,rows,6.1257,511695227,83.533,174316970,172,,90.62,,,,0,

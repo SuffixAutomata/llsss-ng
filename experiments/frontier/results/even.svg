@@ -1,0 +1,1370 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 425" width="1100" height="425">
+<rect width="100%" height="100%" fill="#f7f9fa"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#192d42" font-size="13">
+<text x="26" y="32" font-size="22">B36/S245    3c/8    even width 20</text>
+<text x="26" y="58" font-size="13">Savings in pair entries after 8 rows, by separator position. Each column starts at a different prefix of the ship.</text>
+<text x="26" y="92" font-size="13">Pair start</text>
+<text x="54" y="129" font-size="13">1</text>
+<text x="54" y="158" font-size="13">2</text>
+<text x="54" y="187" font-size="13">3</text>
+<text x="54" y="216" font-size="13">4</text>
+<text x="54" y="245" font-size="13">5</text>
+<text x="54" y="274" font-size="13">6</text>
+<text x="54" y="303" font-size="13">7</text>
+<rect x="102.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="102.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="102.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="102.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="102.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="102.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="102.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 0, columns 7 and 8 — incomplete layer</title></rect>
+<text x="99.0" y="337" font-size="13">0</text>
+<rect x="107.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="107.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="107.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="107.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="107.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="107.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="107.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 11, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="112.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 1 and 2 — 0.0%</title></rect>
+<rect x="112.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 2 and 3 — 0.0%</title></rect>
+<rect x="112.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 3 and 4 — 4.0%</title></rect>
+<rect x="112.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 4 and 5 — 0.0%</title></rect>
+<rect x="112.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 5 and 6 — 4.0%</title></rect>
+<rect x="112.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 6 and 7 — 0.0%</title></rect>
+<rect x="112.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 22, columns 7 and 8 — 0.0%</title></rect>
+<rect x="117.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 33, columns 1 and 2 — 0.0%</title></rect>
+<rect x="117.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 33, columns 2 and 3 — 0.0%</title></rect>
+<rect x="117.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 33, columns 3 and 4 — 0.0%</title></rect>
+<rect x="117.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 33, columns 4 and 5 — 0.0%</title></rect>
+<rect x="117.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 33, columns 5 and 6 — 14.3%</title></rect>
+<rect x="117.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 33, columns 6 and 7 — 7.1%</title></rect>
+<rect x="117.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 33, columns 7 and 8 — 0.0%</title></rect>
+<rect x="122.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 44, columns 1 and 2 — 6.2%</title></rect>
+<rect x="122.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 44, columns 2 and 3 — 15.5%</title></rect>
+<rect x="122.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 44, columns 3 and 4 — 20.6%</title></rect>
+<rect x="122.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 44, columns 4 and 5 — 20.6%</title></rect>
+<rect x="122.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 44, columns 5 and 6 — 20.6%</title></rect>
+<rect x="122.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 44, columns 6 and 7 — 21.6%</title></rect>
+<rect x="122.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 44, columns 7 and 8 — 19.6%</title></rect>
+<rect x="127.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 55, columns 1 and 2 — 19.5%</title></rect>
+<rect x="127.00" y="138.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 55, columns 2 and 3 — 38.0%</title></rect>
+<rect x="127.00" y="167.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 55, columns 3 and 4 — 35.8%</title></rect>
+<rect x="127.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 55, columns 4 and 5 — 24.2%</title></rect>
+<rect x="127.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 55, columns 5 and 6 — 17.4%</title></rect>
+<rect x="127.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 55, columns 6 and 7 — 0.0%</title></rect>
+<rect x="127.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 55, columns 7 and 8 — 0.0%</title></rect>
+<rect x="132.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="132.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="132.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="132.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="132.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="132.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="132.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 66, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="137.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="137.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="137.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="137.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="137.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="137.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="137.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 77, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="142.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="142.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="142.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="142.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="142.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="142.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="142.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 88, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="147.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 1 and 2 — 0.0%</title></rect>
+<rect x="147.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 2 and 3 — 0.0%</title></rect>
+<rect x="147.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 3 and 4 — 1.7%</title></rect>
+<rect x="147.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 4 and 5 — 1.7%</title></rect>
+<rect x="147.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 5 and 6 — 9.7%</title></rect>
+<rect x="147.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 6 and 7 — 5.2%</title></rect>
+<rect x="147.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 99, columns 7 and 8 — 0.7%</title></rect>
+<rect x="152.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 110, columns 1 and 2 — 0.0%</title></rect>
+<rect x="152.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 110, columns 2 and 3 — 0.0%</title></rect>
+<rect x="152.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 110, columns 3 and 4 — 5.4%</title></rect>
+<rect x="152.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 110, columns 4 and 5 — 9.7%</title></rect>
+<rect x="152.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 110, columns 5 and 6 — 9.7%</title></rect>
+<rect x="152.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 110, columns 6 and 7 — 16.1%</title></rect>
+<rect x="152.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 110, columns 7 and 8 — 2.2%</title></rect>
+<rect x="157.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 1 and 2 — 0.0%</title></rect>
+<rect x="157.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 2 and 3 — 0.0%</title></rect>
+<rect x="157.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 3 and 4 — 0.0%</title></rect>
+<rect x="157.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 4 and 5 — 1.4%</title></rect>
+<rect x="157.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 5 and 6 — 5.0%</title></rect>
+<rect x="157.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 6 and 7 — 6.3%</title></rect>
+<rect x="157.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 121, columns 7 and 8 — 8.1%</title></rect>
+<rect x="162.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 132, columns 1 and 2 — 5.0%</title></rect>
+<rect x="162.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 132, columns 2 and 3 — 4.0%</title></rect>
+<rect x="162.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 132, columns 3 and 4 — 10.0%</title></rect>
+<rect x="162.00" y="196.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 132, columns 4 and 5 — 36.8%</title></rect>
+<rect x="162.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 132, columns 5 and 6 — 30.8%</title></rect>
+<rect x="162.00" y="254.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 132, columns 6 and 7 — 33.3%</title></rect>
+<rect x="162.00" y="283.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 132, columns 7 and 8 — 33.3%</title></rect>
+<rect x="167.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 143, columns 1 and 2 — 14.3%</title></rect>
+<rect x="167.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 143, columns 2 and 3 — 28.6%</title></rect>
+<rect x="167.00" y="167.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 143, columns 3 and 4 — 31.4%</title></rect>
+<rect x="167.00" y="196.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 143, columns 4 and 5 — 31.4%</title></rect>
+<rect x="167.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 143, columns 5 and 6 — 14.3%</title></rect>
+<rect x="167.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 143, columns 6 and 7 — 0.0%</title></rect>
+<rect x="167.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 143, columns 7 and 8 — 0.0%</title></rect>
+<rect x="172.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 154, columns 1 and 2 — 3.5%</title></rect>
+<rect x="172.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 154, columns 2 and 3 — 11.5%</title></rect>
+<rect x="172.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 154, columns 3 and 4 — 16.8%</title></rect>
+<rect x="172.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 154, columns 4 and 5 — 15.9%</title></rect>
+<rect x="172.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 154, columns 5 and 6 — 17.4%</title></rect>
+<rect x="172.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 154, columns 6 and 7 — 7.4%</title></rect>
+<rect x="172.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 154, columns 7 and 8 — 0.9%</title></rect>
+<rect x="177.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 165, columns 1 and 2 — 0.0%</title></rect>
+<rect x="177.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 165, columns 2 and 3 — 0.0%</title></rect>
+<rect x="177.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 165, columns 3 and 4 — 0.0%</title></rect>
+<rect x="177.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 165, columns 4 and 5 — 17.8%</title></rect>
+<rect x="177.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 165, columns 5 and 6 — 35.4%</title></rect>
+<rect x="177.00" y="254.00" width="5.04" height="28.00" fill="#093651"><title>Cut 165, columns 6 and 7 — 52.3%</title></rect>
+<rect x="177.00" y="283.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 165, columns 7 and 8 — 38.0%</title></rect>
+<rect x="182.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 176, columns 1 and 2 — 0.0%</title></rect>
+<rect x="182.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 176, columns 2 and 3 — 0.0%</title></rect>
+<rect x="182.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 176, columns 3 and 4 — 0.5%</title></rect>
+<rect x="182.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 176, columns 4 and 5 — 2.0%</title></rect>
+<rect x="182.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 176, columns 5 and 6 — 5.2%</title></rect>
+<rect x="182.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 176, columns 6 and 7 — 13.8%</title></rect>
+<rect x="182.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 176, columns 7 and 8 — 0.2%</title></rect>
+<rect x="187.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 1 and 2 — 0.0%</title></rect>
+<rect x="187.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 2 and 3 — 0.0%</title></rect>
+<rect x="187.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 3 and 4 — 9.1%</title></rect>
+<rect x="187.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 4 and 5 — 9.1%</title></rect>
+<rect x="187.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 5 and 6 — 0.0%</title></rect>
+<rect x="187.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 6 and 7 — 0.0%</title></rect>
+<rect x="187.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 187, columns 7 and 8 — 0.0%</title></rect>
+<rect x="192.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 198, columns 1 and 2 — 0.0%</title></rect>
+<rect x="192.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 198, columns 2 and 3 — 0.0%</title></rect>
+<rect x="192.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 198, columns 3 and 4 — 17.4%</title></rect>
+<rect x="192.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 198, columns 4 and 5 — 21.7%</title></rect>
+<rect x="192.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 198, columns 5 and 6 — 0.0%</title></rect>
+<rect x="192.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 198, columns 6 and 7 — 0.0%</title></rect>
+<rect x="192.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 198, columns 7 and 8 — 0.0%</title></rect>
+<rect x="197.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 209, columns 1 and 2 — 0.0%</title></rect>
+<rect x="197.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 209, columns 2 and 3 — 0.0%</title></rect>
+<rect x="197.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 209, columns 3 and 4 — 2.3%</title></rect>
+<rect x="197.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 209, columns 4 and 5 — 10.4%</title></rect>
+<rect x="197.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 209, columns 5 and 6 — 12.1%</title></rect>
+<rect x="197.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 209, columns 6 and 7 — 0.0%</title></rect>
+<rect x="197.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 209, columns 7 and 8 — 0.0%</title></rect>
+<rect x="202.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 1 and 2 — 0.0%</title></rect>
+<rect x="202.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 2 and 3 — 0.9%</title></rect>
+<rect x="202.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 3 and 4 — 0.9%</title></rect>
+<rect x="202.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 4 and 5 — 1.8%</title></rect>
+<rect x="202.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 5 and 6 — 2.1%</title></rect>
+<rect x="202.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 6 and 7 — 1.2%</title></rect>
+<rect x="202.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 220, columns 7 and 8 — 0.3%</title></rect>
+<text x="199.0" y="337" font-size="13">220</text>
+<rect x="207.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 231, columns 1 and 2 — 10.1%</title></rect>
+<rect x="207.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 231, columns 2 and 3 — 20.1%</title></rect>
+<rect x="207.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 231, columns 3 and 4 — 23.7%</title></rect>
+<rect x="207.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 231, columns 4 and 5 — 15.1%</title></rect>
+<rect x="207.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 231, columns 5 and 6 — 16.5%</title></rect>
+<rect x="207.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 231, columns 6 and 7 — 5.0%</title></rect>
+<rect x="207.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 231, columns 7 and 8 — 0.0%</title></rect>
+<rect x="212.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 1 and 2 — 0.0%</title></rect>
+<rect x="212.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 2 and 3 — 0.0%</title></rect>
+<rect x="212.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 3 and 4 — 0.0%</title></rect>
+<rect x="212.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 4 and 5 — 0.0%</title></rect>
+<rect x="212.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 5 and 6 — 3.5%</title></rect>
+<rect x="212.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 6 and 7 — 0.0%</title></rect>
+<rect x="212.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 242, columns 7 and 8 — 0.0%</title></rect>
+<rect x="217.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 1 and 2 — 0.0%</title></rect>
+<rect x="217.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 2 and 3 — 0.0%</title></rect>
+<rect x="217.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 3 and 4 — 0.0%</title></rect>
+<rect x="217.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 4 and 5 — 5.7%</title></rect>
+<rect x="217.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 5 and 6 — 0.0%</title></rect>
+<rect x="217.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 6 and 7 — 0.0%</title></rect>
+<rect x="217.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 253, columns 7 and 8 — 0.0%</title></rect>
+<rect x="222.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 264, columns 1 and 2 — 0.0%</title></rect>
+<rect x="222.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 264, columns 2 and 3 — 0.0%</title></rect>
+<rect x="222.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 264, columns 3 and 4 — 16.7%</title></rect>
+<rect x="222.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 264, columns 4 and 5 — 25.0%</title></rect>
+<rect x="222.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 264, columns 5 and 6 — 0.0%</title></rect>
+<rect x="222.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 264, columns 6 and 7 — 0.0%</title></rect>
+<rect x="222.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 264, columns 7 and 8 — 0.0%</title></rect>
+<rect x="227.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 275, columns 1 and 2 — 0.0%</title></rect>
+<rect x="227.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 275, columns 2 and 3 — 4.6%</title></rect>
+<rect x="227.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 275, columns 3 and 4 — 7.1%</title></rect>
+<rect x="227.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 275, columns 4 and 5 — 16.3%</title></rect>
+<rect x="227.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 275, columns 5 and 6 — 0.5%</title></rect>
+<rect x="227.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 275, columns 6 and 7 — 0.5%</title></rect>
+<rect x="227.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 275, columns 7 and 8 — 0.0%</title></rect>
+<rect x="232.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 1 and 2 — 0.0%</title></rect>
+<rect x="232.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 2 and 3 — 0.0%</title></rect>
+<rect x="232.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 3 and 4 — 0.0%</title></rect>
+<rect x="232.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 4 and 5 — 4.8%</title></rect>
+<rect x="232.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 5 and 6 — 9.2%</title></rect>
+<rect x="232.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 6 and 7 — 2.4%</title></rect>
+<rect x="232.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 286, columns 7 and 8 — 0.0%</title></rect>
+<rect x="237.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 297, columns 1 and 2 — 0.0%</title></rect>
+<rect x="237.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 297, columns 2 and 3 — 0.0%</title></rect>
+<rect x="237.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 297, columns 3 and 4 — 9.9%</title></rect>
+<rect x="237.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 297, columns 4 and 5 — 9.9%</title></rect>
+<rect x="237.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 297, columns 5 and 6 — 12.8%</title></rect>
+<rect x="237.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 297, columns 6 and 7 — 23.2%</title></rect>
+<rect x="237.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 297, columns 7 and 8 — 5.2%</title></rect>
+<rect x="242.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 308, columns 1 and 2 — 0.0%</title></rect>
+<rect x="242.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 308, columns 2 and 3 — 0.4%</title></rect>
+<rect x="242.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 308, columns 3 and 4 — 8.7%</title></rect>
+<rect x="242.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 308, columns 4 and 5 — 12.1%</title></rect>
+<rect x="242.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 308, columns 5 and 6 — 35.0%</title></rect>
+<rect x="242.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 308, columns 6 and 7 — 24.8%</title></rect>
+<rect x="242.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 308, columns 7 and 8 — 0.0%</title></rect>
+<rect x="247.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 1 and 2 — 0.0%</title></rect>
+<rect x="247.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 2 and 3 — 0.0%</title></rect>
+<rect x="247.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 3 and 4 — 0.0%</title></rect>
+<rect x="247.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 4 and 5 — 0.0%</title></rect>
+<rect x="247.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 5 and 6 — 0.0%</title></rect>
+<rect x="247.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 6 and 7 — 0.0%</title></rect>
+<rect x="247.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 319, columns 7 and 8 — 0.0%</title></rect>
+<rect x="252.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 330, columns 1 and 2 — 0.0%</title></rect>
+<rect x="252.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 330, columns 2 and 3 — 0.0%</title></rect>
+<rect x="252.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 330, columns 3 and 4 — 7.3%</title></rect>
+<rect x="252.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 330, columns 4 and 5 — 10.5%</title></rect>
+<rect x="252.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 330, columns 5 and 6 — 1.9%</title></rect>
+<rect x="252.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 330, columns 6 and 7 — 1.9%</title></rect>
+<rect x="252.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 330, columns 7 and 8 — 0.0%</title></rect>
+<rect x="257.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 1 and 2 — 0.0%</title></rect>
+<rect x="257.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 2 and 3 — 0.0%</title></rect>
+<rect x="257.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 3 and 4 — 0.0%</title></rect>
+<rect x="257.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 4 and 5 — 1.7%</title></rect>
+<rect x="257.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 5 and 6 — 6.5%</title></rect>
+<rect x="257.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 6 and 7 — 8.9%</title></rect>
+<rect x="257.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 341, columns 7 and 8 — 0.3%</title></rect>
+<rect x="262.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 1 and 2 — 0.0%</title></rect>
+<rect x="262.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 2 and 3 — 0.0%</title></rect>
+<rect x="262.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 3 and 4 — 0.0%</title></rect>
+<rect x="262.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 4 and 5 — 0.0%</title></rect>
+<rect x="262.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 5 and 6 — 0.0%</title></rect>
+<rect x="262.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 6 and 7 — 1.0%</title></rect>
+<rect x="262.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 352, columns 7 and 8 — 0.0%</title></rect>
+<rect x="267.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 1 and 2 — 0.0%</title></rect>
+<rect x="267.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 2 and 3 — 0.9%</title></rect>
+<rect x="267.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 3 and 4 — 7.3%</title></rect>
+<rect x="267.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 4 and 5 — 0.9%</title></rect>
+<rect x="267.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 5 and 6 — 0.9%</title></rect>
+<rect x="267.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 6 and 7 — 0.0%</title></rect>
+<rect x="267.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 363, columns 7 and 8 — 0.0%</title></rect>
+<rect x="272.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 1 and 2 — 0.0%</title></rect>
+<rect x="272.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 2 and 3 — 0.0%</title></rect>
+<rect x="272.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 3 and 4 — 0.0%</title></rect>
+<rect x="272.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 4 and 5 — 0.0%</title></rect>
+<rect x="272.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 5 and 6 — 0.0%</title></rect>
+<rect x="272.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 6 and 7 — 0.0%</title></rect>
+<rect x="272.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 374, columns 7 and 8 — 0.0%</title></rect>
+<rect x="277.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 1 and 2 — 0.0%</title></rect>
+<rect x="277.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 2 and 3 — 0.0%</title></rect>
+<rect x="277.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 3 and 4 — 0.0%</title></rect>
+<rect x="277.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 4 and 5 — 0.0%</title></rect>
+<rect x="277.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 5 and 6 — 0.0%</title></rect>
+<rect x="277.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 6 and 7 — 0.0%</title></rect>
+<rect x="277.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 385, columns 7 and 8 — 0.0%</title></rect>
+<rect x="282.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 1 and 2 — 0.0%</title></rect>
+<rect x="282.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 2 and 3 — 6.2%</title></rect>
+<rect x="282.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 3 and 4 — 6.2%</title></rect>
+<rect x="282.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 4 and 5 — 6.2%</title></rect>
+<rect x="282.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 5 and 6 — 0.0%</title></rect>
+<rect x="282.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 6 and 7 — 0.0%</title></rect>
+<rect x="282.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 396, columns 7 and 8 — 0.0%</title></rect>
+<rect x="287.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 1 and 2 — 0.0%</title></rect>
+<rect x="287.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 2 and 3 — 0.0%</title></rect>
+<rect x="287.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 3 and 4 — 7.4%</title></rect>
+<rect x="287.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 4 and 5 — 0.0%</title></rect>
+<rect x="287.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 5 and 6 — 0.0%</title></rect>
+<rect x="287.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 6 and 7 — 0.0%</title></rect>
+<rect x="287.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 407, columns 7 and 8 — 0.0%</title></rect>
+<rect x="292.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 418, columns 1 and 2 — 0.0%</title></rect>
+<rect x="292.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 418, columns 2 and 3 — 20.7%</title></rect>
+<rect x="292.00" y="167.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 418, columns 3 and 4 — 34.5%</title></rect>
+<rect x="292.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 418, columns 4 and 5 — 20.7%</title></rect>
+<rect x="292.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 418, columns 5 and 6 — 0.0%</title></rect>
+<rect x="292.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 418, columns 6 and 7 — 0.0%</title></rect>
+<rect x="292.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 418, columns 7 and 8 — 0.0%</title></rect>
+<rect x="297.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 429, columns 1 and 2 — 0.2%</title></rect>
+<rect x="297.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 429, columns 2 and 3 — 2.3%</title></rect>
+<rect x="297.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 429, columns 3 and 4 — 2.3%</title></rect>
+<rect x="297.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 429, columns 4 and 5 — 5.9%</title></rect>
+<rect x="297.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 429, columns 5 and 6 — 11.5%</title></rect>
+<rect x="297.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 429, columns 6 and 7 — 1.2%</title></rect>
+<rect x="297.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 429, columns 7 and 8 — 2.3%</title></rect>
+<rect x="302.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 440, columns 1 and 2 — 0.0%</title></rect>
+<rect x="302.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 440, columns 2 and 3 — 0.0%</title></rect>
+<rect x="302.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 440, columns 3 and 4 — 5.9%</title></rect>
+<rect x="302.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 440, columns 4 and 5 — 5.9%</title></rect>
+<rect x="302.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 440, columns 5 and 6 — 6.6%</title></rect>
+<rect x="302.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 440, columns 6 and 7 — 12.5%</title></rect>
+<rect x="302.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 440, columns 7 and 8 — 12.5%</title></rect>
+<text x="299.0" y="337" font-size="13">440</text>
+<rect x="307.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 451, columns 1 and 2 — 0.0%</title></rect>
+<rect x="307.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 451, columns 2 and 3 — 0.0%</title></rect>
+<rect x="307.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 451, columns 3 and 4 — 7.4%</title></rect>
+<rect x="307.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 451, columns 4 and 5 — 7.4%</title></rect>
+<rect x="307.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 451, columns 5 and 6 — 18.5%</title></rect>
+<rect x="307.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 451, columns 6 and 7 — 1.9%</title></rect>
+<rect x="307.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 451, columns 7 and 8 — 0.0%</title></rect>
+<rect x="312.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 1 and 2 — 0.0%</title></rect>
+<rect x="312.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 2 and 3 — 0.6%</title></rect>
+<rect x="312.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 3 and 4 — 0.6%</title></rect>
+<rect x="312.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 4 and 5 — 1.2%</title></rect>
+<rect x="312.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 5 and 6 — 3.7%</title></rect>
+<rect x="312.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 6 and 7 — 7.1%</title></rect>
+<rect x="312.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 462, columns 7 and 8 — 1.5%</title></rect>
+<rect x="317.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 1 and 2 — 0.0%</title></rect>
+<rect x="317.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 2 and 3 — 0.0%</title></rect>
+<rect x="317.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 3 and 4 — 0.0%</title></rect>
+<rect x="317.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 4 and 5 — 0.0%</title></rect>
+<rect x="317.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 5 and 6 — 0.1%</title></rect>
+<rect x="317.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 6 and 7 — 4.4%</title></rect>
+<rect x="317.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 473, columns 7 and 8 — 0.7%</title></rect>
+<rect x="322.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 1 and 2 — 0.0%</title></rect>
+<rect x="322.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 2 and 3 — 0.0%</title></rect>
+<rect x="322.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 3 and 4 — 0.0%</title></rect>
+<rect x="322.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 4 and 5 — 0.0%</title></rect>
+<rect x="322.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 5 and 6 — 0.0%</title></rect>
+<rect x="322.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 6 and 7 — 3.3%</title></rect>
+<rect x="322.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 484, columns 7 and 8 — 0.0%</title></rect>
+<rect x="327.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 495, columns 1 and 2 — 0.0%</title></rect>
+<rect x="327.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 495, columns 2 and 3 — 0.3%</title></rect>
+<rect x="327.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 495, columns 3 and 4 — 7.7%</title></rect>
+<rect x="327.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 495, columns 4 and 5 — 14.2%</title></rect>
+<rect x="327.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 495, columns 5 and 6 — 8.9%</title></rect>
+<rect x="327.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 495, columns 6 and 7 — 6.0%</title></rect>
+<rect x="327.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 495, columns 7 and 8 — 0.0%</title></rect>
+<rect x="332.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 506, columns 1 and 2 — 0.0%</title></rect>
+<rect x="332.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 506, columns 2 and 3 — 0.0%</title></rect>
+<rect x="332.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 506, columns 3 and 4 — 4.3%</title></rect>
+<rect x="332.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 506, columns 4 and 5 — 14.5%</title></rect>
+<rect x="332.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 506, columns 5 and 6 — 8.5%</title></rect>
+<rect x="332.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 506, columns 6 and 7 — 13.7%</title></rect>
+<rect x="332.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 506, columns 7 and 8 — 0.0%</title></rect>
+<rect x="337.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 517, columns 1 and 2 — 0.0%</title></rect>
+<rect x="337.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 517, columns 2 and 3 — 4.3%</title></rect>
+<rect x="337.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 517, columns 3 and 4 — 15.1%</title></rect>
+<rect x="337.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 517, columns 4 and 5 — 28.5%</title></rect>
+<rect x="337.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 517, columns 5 and 6 — 23.3%</title></rect>
+<rect x="337.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 517, columns 6 and 7 — 0.0%</title></rect>
+<rect x="337.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 517, columns 7 and 8 — 0.0%</title></rect>
+<rect x="342.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 528, columns 1 and 2 — 0.0%</title></rect>
+<rect x="342.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 528, columns 2 and 3 — 0.0%</title></rect>
+<rect x="342.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 528, columns 3 and 4 — 10.2%</title></rect>
+<rect x="342.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 528, columns 4 and 5 — 3.5%</title></rect>
+<rect x="342.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 528, columns 5 and 6 — 1.6%</title></rect>
+<rect x="342.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 528, columns 6 and 7 — 0.0%</title></rect>
+<rect x="342.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 528, columns 7 and 8 — 0.0%</title></rect>
+<rect x="347.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 1 and 2 — 0.0%</title></rect>
+<rect x="347.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 2 and 3 — 0.0%</title></rect>
+<rect x="347.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 3 and 4 — 0.0%</title></rect>
+<rect x="347.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 4 and 5 — 0.0%</title></rect>
+<rect x="347.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 5 and 6 — 0.2%</title></rect>
+<rect x="347.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 6 and 7 — 5.6%</title></rect>
+<rect x="347.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 539, columns 7 and 8 — 1.0%</title></rect>
+<rect x="352.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 1 and 2 — 0.0%</title></rect>
+<rect x="352.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 2 and 3 — 0.0%</title></rect>
+<rect x="352.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 3 and 4 — 0.3%</title></rect>
+<rect x="352.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 4 and 5 — 0.4%</title></rect>
+<rect x="352.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 5 and 6 — 1.9%</title></rect>
+<rect x="352.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 6 and 7 — 4.3%</title></rect>
+<rect x="352.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 550, columns 7 and 8 — 0.3%</title></rect>
+<rect x="357.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="357.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="357.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="357.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="357.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="357.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="357.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 561, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="362.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 1 and 2 — 0.0%</title></rect>
+<rect x="362.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 2 and 3 — 0.0%</title></rect>
+<rect x="362.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 3 and 4 — 0.0%</title></rect>
+<rect x="362.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 4 and 5 — 0.0%</title></rect>
+<rect x="362.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 5 and 6 — 0.0%</title></rect>
+<rect x="362.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 6 and 7 — 2.1%</title></rect>
+<rect x="362.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 572, columns 7 and 8 — 0.0%</title></rect>
+<rect x="367.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 1 and 2 — 0.0%</title></rect>
+<rect x="367.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 2 and 3 — 0.0%</title></rect>
+<rect x="367.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 3 and 4 — 0.0%</title></rect>
+<rect x="367.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 4 and 5 — 5.3%</title></rect>
+<rect x="367.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 5 and 6 — 0.8%</title></rect>
+<rect x="367.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 6 and 7 — 0.4%</title></rect>
+<rect x="367.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 583, columns 7 and 8 — 0.0%</title></rect>
+<rect x="372.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 594, columns 1 and 2 — 16.7%</title></rect>
+<rect x="372.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 594, columns 2 and 3 — 18.5%</title></rect>
+<rect x="372.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 594, columns 3 and 4 — 18.1%</title></rect>
+<rect x="372.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 594, columns 4 and 5 — 0.0%</title></rect>
+<rect x="372.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 594, columns 5 and 6 — 0.0%</title></rect>
+<rect x="372.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 594, columns 6 and 7 — 0.0%</title></rect>
+<rect x="372.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 594, columns 7 and 8 — 0.0%</title></rect>
+<rect x="377.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 605, columns 1 and 2 — 0.7%</title></rect>
+<rect x="377.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 605, columns 2 and 3 — 4.4%</title></rect>
+<rect x="377.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 605, columns 3 and 4 — 8.4%</title></rect>
+<rect x="377.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 605, columns 4 and 5 — 15.6%</title></rect>
+<rect x="377.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 605, columns 5 and 6 — 2.3%</title></rect>
+<rect x="377.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 605, columns 6 and 7 — 1.9%</title></rect>
+<rect x="377.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 605, columns 7 and 8 — 0.0%</title></rect>
+<rect x="382.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 616, columns 1 and 2 — 0.0%</title></rect>
+<rect x="382.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 616, columns 2 and 3 — 0.4%</title></rect>
+<rect x="382.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 616, columns 3 and 4 — 0.7%</title></rect>
+<rect x="382.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 616, columns 4 and 5 — 7.9%</title></rect>
+<rect x="382.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 616, columns 5 and 6 — 17.4%</title></rect>
+<rect x="382.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 616, columns 6 and 7 — 10.9%</title></rect>
+<rect x="382.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 616, columns 7 and 8 — 0.1%</title></rect>
+<rect x="387.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 627, columns 1 and 2 — 3.0%</title></rect>
+<rect x="387.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 627, columns 2 and 3 — 7.1%</title></rect>
+<rect x="387.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 627, columns 3 and 4 — 20.7%</title></rect>
+<rect x="387.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 627, columns 4 and 5 — 19.0%</title></rect>
+<rect x="387.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 627, columns 5 and 6 — 26.2%</title></rect>
+<rect x="387.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 627, columns 6 and 7 — 28.1%</title></rect>
+<rect x="387.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 627, columns 7 and 8 — 0.2%</title></rect>
+<rect x="392.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 638, columns 1 and 2 — 9.0%</title></rect>
+<rect x="392.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 638, columns 2 and 3 — 20.2%</title></rect>
+<rect x="392.00" y="167.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 638, columns 3 and 4 — 30.3%</title></rect>
+<rect x="392.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 638, columns 4 and 5 — 21.6%</title></rect>
+<rect x="392.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 638, columns 5 and 6 — 23.7%</title></rect>
+<rect x="392.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 638, columns 6 and 7 — 8.8%</title></rect>
+<rect x="392.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 638, columns 7 and 8 — 5.6%</title></rect>
+<rect x="397.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 649, columns 1 and 2 — 1.8%</title></rect>
+<rect x="397.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 649, columns 2 and 3 — 14.8%</title></rect>
+<rect x="397.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 649, columns 3 and 4 — 20.7%</title></rect>
+<rect x="397.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 649, columns 4 and 5 — 22.9%</title></rect>
+<rect x="397.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 649, columns 5 and 6 — 11.2%</title></rect>
+<rect x="397.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 649, columns 6 and 7 — 2.4%</title></rect>
+<rect x="397.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 649, columns 7 and 8 — 0.9%</title></rect>
+<rect x="402.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 1 and 2 — 9.1%</title></rect>
+<rect x="402.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 2 and 3 — 9.1%</title></rect>
+<rect x="402.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 3 and 4 — 9.1%</title></rect>
+<rect x="402.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 4 and 5 — 9.1%</title></rect>
+<rect x="402.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 5 and 6 — 9.1%</title></rect>
+<rect x="402.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 6 and 7 — 0.0%</title></rect>
+<rect x="402.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 660, columns 7 and 8 — 0.0%</title></rect>
+<text x="399.0" y="337" font-size="13">660</text>
+<rect x="407.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 671, columns 1 and 2 — 0.0%</title></rect>
+<rect x="407.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 671, columns 2 and 3 — 3.0%</title></rect>
+<rect x="407.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 671, columns 3 and 4 — 3.0%</title></rect>
+<rect x="407.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 671, columns 4 and 5 — 8.1%</title></rect>
+<rect x="407.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 671, columns 5 and 6 — 12.1%</title></rect>
+<rect x="407.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 671, columns 6 and 7 — 5.7%</title></rect>
+<rect x="407.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 671, columns 7 and 8 — 0.3%</title></rect>
+<rect x="412.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="412.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="412.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="412.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="412.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="412.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="412.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 682, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="417.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 1 and 2 — 0.0%</title></rect>
+<rect x="417.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 2 and 3 — 0.0%</title></rect>
+<rect x="417.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 3 and 4 — 1.6%</title></rect>
+<rect x="417.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 4 and 5 — 5.2%</title></rect>
+<rect x="417.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 5 and 6 — 9.4%</title></rect>
+<rect x="417.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 6 and 7 — 9.4%</title></rect>
+<rect x="417.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 693, columns 7 and 8 — 0.0%</title></rect>
+<rect x="422.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 1 and 2 — 0.0%</title></rect>
+<rect x="422.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 2 and 3 — 2.5%</title></rect>
+<rect x="422.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 3 and 4 — 6.0%</title></rect>
+<rect x="422.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 4 and 5 — 6.0%</title></rect>
+<rect x="422.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 5 and 6 — 0.5%</title></rect>
+<rect x="422.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 6 and 7 — 0.0%</title></rect>
+<rect x="422.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 704, columns 7 and 8 — 0.0%</title></rect>
+<rect x="427.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 1 and 2 — 0.0%</title></rect>
+<rect x="427.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 2 and 3 — 7.6%</title></rect>
+<rect x="427.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 3 and 4 — 4.3%</title></rect>
+<rect x="427.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 4 and 5 — 8.7%</title></rect>
+<rect x="427.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 5 and 6 — 0.0%</title></rect>
+<rect x="427.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 6 and 7 — 0.0%</title></rect>
+<rect x="427.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 715, columns 7 and 8 — 0.0%</title></rect>
+<rect x="432.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 1 and 2 — 0.0%</title></rect>
+<rect x="432.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 2 and 3 — 0.0%</title></rect>
+<rect x="432.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 3 and 4 — 0.0%</title></rect>
+<rect x="432.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 4 and 5 — 0.6%</title></rect>
+<rect x="432.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 5 and 6 — 7.5%</title></rect>
+<rect x="432.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 6 and 7 — 6.5%</title></rect>
+<rect x="432.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 726, columns 7 and 8 — 0.6%</title></rect>
+<rect x="437.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 1 and 2 — 0.0%</title></rect>
+<rect x="437.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 2 and 3 — 0.0%</title></rect>
+<rect x="437.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 3 and 4 — 0.0%</title></rect>
+<rect x="437.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 4 and 5 — 3.4%</title></rect>
+<rect x="437.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 5 and 6 — 3.9%</title></rect>
+<rect x="437.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 6 and 7 — 3.0%</title></rect>
+<rect x="437.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 737, columns 7 and 8 — 0.0%</title></rect>
+<rect x="442.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 748, columns 1 and 2 — 0.0%</title></rect>
+<rect x="442.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 748, columns 2 and 3 — 12.5%</title></rect>
+<rect x="442.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 748, columns 3 and 4 — 10.2%</title></rect>
+<rect x="442.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 748, columns 4 and 5 — 8.0%</title></rect>
+<rect x="442.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 748, columns 5 and 6 — 9.1%</title></rect>
+<rect x="442.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 748, columns 6 and 7 — 9.1%</title></rect>
+<rect x="442.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 748, columns 7 and 8 — 0.0%</title></rect>
+<rect x="447.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 759, columns 1 and 2 — 7.2%</title></rect>
+<rect x="447.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 759, columns 2 and 3 — 15.0%</title></rect>
+<rect x="447.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 759, columns 3 and 4 — 25.6%</title></rect>
+<rect x="447.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 759, columns 4 and 5 — 28.4%</title></rect>
+<rect x="447.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 759, columns 5 and 6 — 37.3%</title></rect>
+<rect x="447.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 759, columns 6 and 7 — 15.0%</title></rect>
+<rect x="447.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 759, columns 7 and 8 — 1.1%</title></rect>
+<rect x="452.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 770, columns 1 and 2 — 0.5%</title></rect>
+<rect x="452.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 770, columns 2 and 3 — 6.3%</title></rect>
+<rect x="452.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 770, columns 3 and 4 — 20.6%</title></rect>
+<rect x="452.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 770, columns 4 and 5 — 28.3%</title></rect>
+<rect x="452.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 770, columns 5 and 6 — 31.5%</title></rect>
+<rect x="452.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 770, columns 6 and 7 — 12.1%</title></rect>
+<rect x="452.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 770, columns 7 and 8 — 9.5%</title></rect>
+<rect x="457.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 1 and 2 — 0.0%</title></rect>
+<rect x="457.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 2 and 3 — 0.0%</title></rect>
+<rect x="457.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 3 and 4 — 0.0%</title></rect>
+<rect x="457.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 4 and 5 — 0.0%</title></rect>
+<rect x="457.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 5 and 6 — 0.0%</title></rect>
+<rect x="457.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 6 and 7 — 0.0%</title></rect>
+<rect x="457.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 781, columns 7 and 8 — 0.0%</title></rect>
+<rect x="462.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 792, columns 1 and 2 — 14.0%</title></rect>
+<rect x="462.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 792, columns 2 and 3 — 15.0%</title></rect>
+<rect x="462.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 792, columns 3 and 4 — 21.1%</title></rect>
+<rect x="462.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 792, columns 4 and 5 — 26.1%</title></rect>
+<rect x="462.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 792, columns 5 and 6 — 21.1%</title></rect>
+<rect x="462.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 792, columns 6 and 7 — 22.3%</title></rect>
+<rect x="462.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 792, columns 7 and 8 — 0.0%</title></rect>
+<rect x="467.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 1 and 2 — 0.0%</title></rect>
+<rect x="467.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 2 and 3 — 3.8%</title></rect>
+<rect x="467.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 3 and 4 — 4.8%</title></rect>
+<rect x="467.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 4 and 5 — 2.9%</title></rect>
+<rect x="467.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 5 and 6 — 3.8%</title></rect>
+<rect x="467.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 6 and 7 — 4.3%</title></rect>
+<rect x="467.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 803, columns 7 and 8 — 0.5%</title></rect>
+<rect x="472.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 1 and 2 — 1.3%</title></rect>
+<rect x="472.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 2 and 3 — 3.0%</title></rect>
+<rect x="472.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 3 and 4 — 4.7%</title></rect>
+<rect x="472.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 4 and 5 — 4.7%</title></rect>
+<rect x="472.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 5 and 6 — 4.7%</title></rect>
+<rect x="472.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 6 and 7 — 5.1%</title></rect>
+<rect x="472.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 814, columns 7 and 8 — 0.0%</title></rect>
+<rect x="477.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 825, columns 1 and 2 — 0.9%</title></rect>
+<rect x="477.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 825, columns 2 and 3 — 6.2%</title></rect>
+<rect x="477.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 825, columns 3 and 4 — 6.6%</title></rect>
+<rect x="477.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 825, columns 4 and 5 — 14.7%</title></rect>
+<rect x="477.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 825, columns 5 and 6 — 18.2%</title></rect>
+<rect x="477.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 825, columns 6 and 7 — 15.5%</title></rect>
+<rect x="477.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 825, columns 7 and 8 — 0.3%</title></rect>
+<rect x="482.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 836, columns 1 and 2 — 2.9%</title></rect>
+<rect x="482.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 836, columns 2 and 3 — 26.2%</title></rect>
+<rect x="482.00" y="167.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 836, columns 3 and 4 — 35.2%</title></rect>
+<rect x="482.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 836, columns 4 and 5 — 22.7%</title></rect>
+<rect x="482.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 836, columns 5 and 6 — 11.8%</title></rect>
+<rect x="482.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 836, columns 6 and 7 — 11.9%</title></rect>
+<rect x="482.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 836, columns 7 and 8 — 3.1%</title></rect>
+<rect x="487.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 847, columns 1 and 2 — 4.5%</title></rect>
+<rect x="487.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 847, columns 2 and 3 — 29.1%</title></rect>
+<rect x="487.00" y="167.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 847, columns 3 and 4 — 32.2%</title></rect>
+<rect x="487.00" y="196.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 847, columns 4 and 5 — 34.5%</title></rect>
+<rect x="487.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 847, columns 5 and 6 — 17.2%</title></rect>
+<rect x="487.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 847, columns 6 and 7 — 6.6%</title></rect>
+<rect x="487.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 847, columns 7 and 8 — 0.0%</title></rect>
+<rect x="492.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 858, columns 1 and 2 — 18.8%</title></rect>
+<rect x="492.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 858, columns 2 and 3 — 11.5%</title></rect>
+<rect x="492.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 858, columns 3 and 4 — 13.6%</title></rect>
+<rect x="492.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 858, columns 4 and 5 — 14.7%</title></rect>
+<rect x="492.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 858, columns 5 and 6 — 0.0%</title></rect>
+<rect x="492.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 858, columns 6 and 7 — 0.0%</title></rect>
+<rect x="492.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 858, columns 7 and 8 — 0.0%</title></rect>
+<rect x="497.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 869, columns 1 and 2 — 0.1%</title></rect>
+<rect x="497.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 869, columns 2 and 3 — 0.4%</title></rect>
+<rect x="497.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 869, columns 3 and 4 — 3.7%</title></rect>
+<rect x="497.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 869, columns 4 and 5 — 10.5%</title></rect>
+<rect x="497.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 869, columns 5 and 6 — 18.1%</title></rect>
+<rect x="497.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 869, columns 6 and 7 — 6.3%</title></rect>
+<rect x="497.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 869, columns 7 and 8 — 0.5%</title></rect>
+<rect x="502.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 880, columns 1 and 2 — 4.8%</title></rect>
+<rect x="502.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 880, columns 2 and 3 — 10.0%</title></rect>
+<rect x="502.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 880, columns 3 and 4 — 14.3%</title></rect>
+<rect x="502.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 880, columns 4 and 5 — 10.8%</title></rect>
+<rect x="502.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 880, columns 5 and 6 — 10.8%</title></rect>
+<rect x="502.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 880, columns 6 and 7 — 8.6%</title></rect>
+<rect x="502.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 880, columns 7 and 8 — 0.0%</title></rect>
+<text x="499.0" y="337" font-size="13">880</text>
+<rect x="507.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 891, columns 1 and 2 — 0.0%</title></rect>
+<rect x="507.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 891, columns 2 and 3 — 0.5%</title></rect>
+<rect x="507.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 891, columns 3 and 4 — 0.9%</title></rect>
+<rect x="507.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 891, columns 4 and 5 — 9.5%</title></rect>
+<rect x="507.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 891, columns 5 and 6 — 11.4%</title></rect>
+<rect x="507.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 891, columns 6 and 7 — 10.9%</title></rect>
+<rect x="507.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 891, columns 7 and 8 — 0.0%</title></rect>
+<rect x="512.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 902, columns 1 and 2 — 6.5%</title></rect>
+<rect x="512.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 902, columns 2 and 3 — 16.1%</title></rect>
+<rect x="512.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 902, columns 3 and 4 — 17.8%</title></rect>
+<rect x="512.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 902, columns 4 and 5 — 26.7%</title></rect>
+<rect x="512.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 902, columns 5 and 6 — 21.9%</title></rect>
+<rect x="512.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 902, columns 6 and 7 — 11.2%</title></rect>
+<rect x="512.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 902, columns 7 and 8 — 10.6%</title></rect>
+<rect x="517.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 913, columns 1 and 2 — 4.4%</title></rect>
+<rect x="517.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 913, columns 2 and 3 — 16.4%</title></rect>
+<rect x="517.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 913, columns 3 and 4 — 11.1%</title></rect>
+<rect x="517.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 913, columns 4 and 5 — 11.5%</title></rect>
+<rect x="517.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 913, columns 5 and 6 — 11.2%</title></rect>
+<rect x="517.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 913, columns 6 and 7 — 0.0%</title></rect>
+<rect x="517.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 913, columns 7 and 8 — 0.0%</title></rect>
+<rect x="522.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 924, columns 1 and 2 — 0.9%</title></rect>
+<rect x="522.00" y="138.00" width="5.04" height="28.00" fill="#176479"><title>Cut 924, columns 2 and 3 — 47.1%</title></rect>
+<rect x="522.00" y="167.00" width="5.04" height="28.00" fill="#093651"><title>Cut 924, columns 3 and 4 — 55.5%</title></rect>
+<rect x="522.00" y="196.00" width="5.04" height="28.00" fill="#093651"><title>Cut 924, columns 4 and 5 — 58.9%</title></rect>
+<rect x="522.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 924, columns 5 and 6 — 28.4%</title></rect>
+<rect x="522.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 924, columns 6 and 7 — 0.0%</title></rect>
+<rect x="522.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 924, columns 7 and 8 — 0.0%</title></rect>
+<rect x="527.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="527.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="527.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="527.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="527.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="527.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="527.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 935, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="532.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="532.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="532.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="532.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="532.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="532.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="532.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 946, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="537.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 957, columns 1 and 2 — 2.5%</title></rect>
+<rect x="537.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 957, columns 2 and 3 — 15.8%</title></rect>
+<rect x="537.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 957, columns 3 and 4 — 21.9%</title></rect>
+<rect x="537.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 957, columns 4 and 5 — 28.5%</title></rect>
+<rect x="537.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 957, columns 5 and 6 — 22.7%</title></rect>
+<rect x="537.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 957, columns 6 and 7 — 1.3%</title></rect>
+<rect x="537.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 957, columns 7 and 8 — 1.3%</title></rect>
+<rect x="542.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 968, columns 1 and 2 — 1.0%</title></rect>
+<rect x="542.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 968, columns 2 and 3 — 3.0%</title></rect>
+<rect x="542.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 968, columns 3 and 4 — 5.1%</title></rect>
+<rect x="542.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 968, columns 4 and 5 — 13.1%</title></rect>
+<rect x="542.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 968, columns 5 and 6 — 13.6%</title></rect>
+<rect x="542.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 968, columns 6 and 7 — 15.2%</title></rect>
+<rect x="542.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 968, columns 7 and 8 — 12.1%</title></rect>
+<rect x="547.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 979, columns 1 and 2 — 0.0%</title></rect>
+<rect x="547.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 979, columns 2 and 3 — 0.6%</title></rect>
+<rect x="547.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 979, columns 3 and 4 — 1.9%</title></rect>
+<rect x="547.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 979, columns 4 and 5 — 1.9%</title></rect>
+<rect x="547.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 979, columns 5 and 6 — 13.6%</title></rect>
+<rect x="547.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 979, columns 6 and 7 — 19.5%</title></rect>
+<rect x="547.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 979, columns 7 and 8 — 14.3%</title></rect>
+<rect x="552.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 990, columns 1 and 2 — 9.0%</title></rect>
+<rect x="552.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 990, columns 2 and 3 — 22.4%</title></rect>
+<rect x="552.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 990, columns 3 and 4 — 24.7%</title></rect>
+<rect x="552.00" y="196.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 990, columns 4 and 5 — 31.4%</title></rect>
+<rect x="552.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 990, columns 5 and 6 — 31.4%</title></rect>
+<rect x="552.00" y="254.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 990, columns 6 and 7 — 31.4%</title></rect>
+<rect x="552.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 990, columns 7 and 8 — 0.3%</title></rect>
+<rect x="557.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 1 and 2 — 0.0%</title></rect>
+<rect x="557.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 2 and 3 — 0.0%</title></rect>
+<rect x="557.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 3 and 4 — 0.0%</title></rect>
+<rect x="557.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 4 and 5 — 1.1%</title></rect>
+<rect x="557.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 5 and 6 — 0.0%</title></rect>
+<rect x="557.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 6 and 7 — 0.0%</title></rect>
+<rect x="557.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1001, columns 7 and 8 — 0.0%</title></rect>
+<rect x="562.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 1 and 2 — 0.0%</title></rect>
+<rect x="562.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 2 and 3 — 0.0%</title></rect>
+<rect x="562.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 3 and 4 — 0.0%</title></rect>
+<rect x="562.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 4 and 5 — 0.0%</title></rect>
+<rect x="562.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 5 and 6 — 0.0%</title></rect>
+<rect x="562.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 6 and 7 — 0.0%</title></rect>
+<rect x="562.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1012, columns 7 and 8 — 0.0%</title></rect>
+<rect x="567.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 1 and 2 — 0.0%</title></rect>
+<rect x="567.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 2 and 3 — 0.0%</title></rect>
+<rect x="567.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 3 and 4 — 0.0%</title></rect>
+<rect x="567.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 4 and 5 — 0.0%</title></rect>
+<rect x="567.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 5 and 6 — 0.0%</title></rect>
+<rect x="567.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 6 and 7 — 0.0%</title></rect>
+<rect x="567.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1023, columns 7 and 8 — 0.0%</title></rect>
+<rect x="572.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1034, columns 1 and 2 — 0.0%</title></rect>
+<rect x="572.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1034, columns 2 and 3 — 0.0%</title></rect>
+<rect x="572.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1034, columns 3 and 4 — 4.5%</title></rect>
+<rect x="572.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1034, columns 4 and 5 — 15.8%</title></rect>
+<rect x="572.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1034, columns 5 and 6 — 12.8%</title></rect>
+<rect x="572.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1034, columns 6 and 7 — 0.4%</title></rect>
+<rect x="572.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1034, columns 7 and 8 — 0.0%</title></rect>
+<rect x="577.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 1 and 2 — 0.0%</title></rect>
+<rect x="577.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 2 and 3 — 0.0%</title></rect>
+<rect x="577.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 3 and 4 — 0.0%</title></rect>
+<rect x="577.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 4 and 5 — 0.0%</title></rect>
+<rect x="577.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 5 and 6 — 0.0%</title></rect>
+<rect x="577.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 6 and 7 — 0.0%</title></rect>
+<rect x="577.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1045, columns 7 and 8 — 0.0%</title></rect>
+<rect x="582.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1056, columns 1 and 2 — 0.0%</title></rect>
+<rect x="582.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1056, columns 2 and 3 — 0.0%</title></rect>
+<rect x="582.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1056, columns 3 and 4 — 6.1%</title></rect>
+<rect x="582.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1056, columns 4 and 5 — 6.1%</title></rect>
+<rect x="582.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1056, columns 5 and 6 — 11.0%</title></rect>
+<rect x="582.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1056, columns 6 and 7 — 11.6%</title></rect>
+<rect x="582.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1056, columns 7 and 8 — 0.0%</title></rect>
+<rect x="587.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="587.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="587.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="587.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="587.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="587.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="587.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1067, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="592.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1078, columns 1 and 2 — 0.0%</title></rect>
+<rect x="592.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1078, columns 2 and 3 — 0.3%</title></rect>
+<rect x="592.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1078, columns 3 and 4 — 0.4%</title></rect>
+<rect x="592.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1078, columns 4 and 5 — 0.7%</title></rect>
+<rect x="592.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1078, columns 5 and 6 — 3.4%</title></rect>
+<rect x="592.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1078, columns 6 and 7 — 13.0%</title></rect>
+<rect x="592.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1078, columns 7 and 8 — 1.0%</title></rect>
+<rect x="597.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 1 and 2 — 0.0%</title></rect>
+<rect x="597.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 2 and 3 — 0.5%</title></rect>
+<rect x="597.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 3 and 4 — 1.4%</title></rect>
+<rect x="597.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 4 and 5 — 3.2%</title></rect>
+<rect x="597.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 5 and 6 — 3.4%</title></rect>
+<rect x="597.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 6 and 7 — 4.1%</title></rect>
+<rect x="597.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1089, columns 7 and 8 — 0.0%</title></rect>
+<rect x="602.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 1 and 2 — 0.1%</title></rect>
+<rect x="602.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 2 and 3 — 0.4%</title></rect>
+<rect x="602.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 3 and 4 — 2.4%</title></rect>
+<rect x="602.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 4 and 5 — 7.3%</title></rect>
+<rect x="602.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 5 and 6 — 6.9%</title></rect>
+<rect x="602.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 6 and 7 — 4.4%</title></rect>
+<rect x="602.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1100, columns 7 and 8 — 0.0%</title></rect>
+<text x="599.0" y="337" font-size="13">1100</text>
+<rect x="607.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1111, columns 1 and 2 — 0.0%</title></rect>
+<rect x="607.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1111, columns 2 and 3 — 0.5%</title></rect>
+<rect x="607.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1111, columns 3 and 4 — 8.1%</title></rect>
+<rect x="607.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1111, columns 4 and 5 — 10.7%</title></rect>
+<rect x="607.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1111, columns 5 and 6 — 13.7%</title></rect>
+<rect x="607.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1111, columns 6 and 7 — 9.1%</title></rect>
+<rect x="607.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1111, columns 7 and 8 — 0.0%</title></rect>
+<rect x="612.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 1 and 2 — 0.0%</title></rect>
+<rect x="612.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 2 and 3 — 0.0%</title></rect>
+<rect x="612.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 3 and 4 — 4.8%</title></rect>
+<rect x="612.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 4 and 5 — 0.0%</title></rect>
+<rect x="612.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 5 and 6 — 0.0%</title></rect>
+<rect x="612.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 6 and 7 — 0.0%</title></rect>
+<rect x="612.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1122, columns 7 and 8 — 0.0%</title></rect>
+<rect x="617.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 1 and 2 — 0.0%</title></rect>
+<rect x="617.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 2 and 3 — 0.0%</title></rect>
+<rect x="617.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 3 and 4 — 1.8%</title></rect>
+<rect x="617.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 4 and 5 — 1.8%</title></rect>
+<rect x="617.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 5 and 6 — 5.4%</title></rect>
+<rect x="617.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 6 and 7 — 0.0%</title></rect>
+<rect x="617.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1133, columns 7 and 8 — 0.0%</title></rect>
+<rect x="622.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 1 and 2 — 0.0%</title></rect>
+<rect x="622.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 2 and 3 — 0.0%</title></rect>
+<rect x="622.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 3 and 4 — 0.0%</title></rect>
+<rect x="622.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 4 and 5 — 0.0%</title></rect>
+<rect x="622.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 5 and 6 — 1.8%</title></rect>
+<rect x="622.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 6 and 7 — 8.4%</title></rect>
+<rect x="622.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1144, columns 7 and 8 — 0.4%</title></rect>
+<rect x="627.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1155, columns 1 and 2 — 0.1%</title></rect>
+<rect x="627.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1155, columns 2 and 3 — 0.1%</title></rect>
+<rect x="627.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1155, columns 3 and 4 — 0.1%</title></rect>
+<rect x="627.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1155, columns 4 and 5 — 0.1%</title></rect>
+<rect x="627.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1155, columns 5 and 6 — 0.7%</title></rect>
+<rect x="627.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1155, columns 6 and 7 — 12.7%</title></rect>
+<rect x="627.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1155, columns 7 and 8 — 3.5%</title></rect>
+<rect x="632.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="632.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="632.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="632.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="632.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="632.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="632.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1166, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="637.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1177, columns 1 and 2 — 0.0%</title></rect>
+<rect x="637.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1177, columns 2 and 3 — 0.0%</title></rect>
+<rect x="637.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1177, columns 3 and 4 — 0.0%</title></rect>
+<rect x="637.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1177, columns 4 and 5 — 0.0%</title></rect>
+<rect x="637.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1177, columns 5 and 6 — 15.9%</title></rect>
+<rect x="637.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1177, columns 6 and 7 — 9.5%</title></rect>
+<rect x="637.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1177, columns 7 and 8 — 0.0%</title></rect>
+<rect x="642.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 1 and 2 — 0.0%</title></rect>
+<rect x="642.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 2 and 3 — 0.0%</title></rect>
+<rect x="642.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 3 and 4 — 0.0%</title></rect>
+<rect x="642.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 4 and 5 — 0.0%</title></rect>
+<rect x="642.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 5 and 6 — 3.3%</title></rect>
+<rect x="642.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 6 and 7 — 8.7%</title></rect>
+<rect x="642.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1188, columns 7 and 8 — 1.2%</title></rect>
+<rect x="647.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 1 and 2 — 0.0%</title></rect>
+<rect x="647.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 2 and 3 — 0.0%</title></rect>
+<rect x="647.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 3 and 4 — 0.0%</title></rect>
+<rect x="647.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 4 and 5 — 0.0%</title></rect>
+<rect x="647.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 5 and 6 — 0.0%</title></rect>
+<rect x="647.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 6 and 7 — 0.0%</title></rect>
+<rect x="647.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1199, columns 7 and 8 — 0.0%</title></rect>
+<rect x="652.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 1 and 2 — 0.0%</title></rect>
+<rect x="652.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 2 and 3 — 0.0%</title></rect>
+<rect x="652.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 3 and 4 — 0.0%</title></rect>
+<rect x="652.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 4 and 5 — 0.0%</title></rect>
+<rect x="652.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 5 and 6 — 0.0%</title></rect>
+<rect x="652.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 6 and 7 — 0.0%</title></rect>
+<rect x="652.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1210, columns 7 and 8 — 0.0%</title></rect>
+<rect x="657.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1221, columns 1 and 2 — 0.0%</title></rect>
+<rect x="657.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1221, columns 2 and 3 — 9.7%</title></rect>
+<rect x="657.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1221, columns 3 and 4 — 9.7%</title></rect>
+<rect x="657.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1221, columns 4 and 5 — 12.9%</title></rect>
+<rect x="657.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1221, columns 5 and 6 — 12.9%</title></rect>
+<rect x="657.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1221, columns 6 and 7 — 12.9%</title></rect>
+<rect x="657.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1221, columns 7 and 8 — 12.9%</title></rect>
+<rect x="662.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 1 and 2 — 0.0%</title></rect>
+<rect x="662.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 2 and 3 — 0.0%</title></rect>
+<rect x="662.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 3 and 4 — 0.0%</title></rect>
+<rect x="662.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 4 and 5 — 0.0%</title></rect>
+<rect x="662.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 5 and 6 — 0.0%</title></rect>
+<rect x="662.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 6 and 7 — 0.0%</title></rect>
+<rect x="662.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1232, columns 7 and 8 — 0.0%</title></rect>
+<rect x="667.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1243, columns 1 and 2 — 0.0%</title></rect>
+<rect x="667.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1243, columns 2 and 3 — 0.0%</title></rect>
+<rect x="667.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1243, columns 3 and 4 — 0.0%</title></rect>
+<rect x="667.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1243, columns 4 and 5 — 24.0%</title></rect>
+<rect x="667.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1243, columns 5 and 6 — 24.0%</title></rect>
+<rect x="667.00" y="254.00" width="5.04" height="28.00" fill="#176479"><title>Cut 1243, columns 6 and 7 — 40.0%</title></rect>
+<rect x="667.00" y="283.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1243, columns 7 and 8 — 16.0%</title></rect>
+<rect x="672.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1254, columns 1 and 2 — 0.0%</title></rect>
+<rect x="672.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1254, columns 2 and 3 — 2.3%</title></rect>
+<rect x="672.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1254, columns 3 and 4 — 2.3%</title></rect>
+<rect x="672.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1254, columns 4 and 5 — 14.9%</title></rect>
+<rect x="672.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1254, columns 5 and 6 — 26.7%</title></rect>
+<rect x="672.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1254, columns 6 and 7 — 10.4%</title></rect>
+<rect x="672.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1254, columns 7 and 8 — 1.1%</title></rect>
+<rect x="677.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1265, columns 1 and 2 — 0.4%</title></rect>
+<rect x="677.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1265, columns 2 and 3 — 16.8%</title></rect>
+<rect x="677.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1265, columns 3 and 4 — 22.2%</title></rect>
+<rect x="677.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1265, columns 4 and 5 — 22.2%</title></rect>
+<rect x="677.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1265, columns 5 and 6 — 31.9%</title></rect>
+<rect x="677.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1265, columns 6 and 7 — 24.7%</title></rect>
+<rect x="677.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1265, columns 7 and 8 — 5.7%</title></rect>
+<rect x="682.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1276, columns 1 and 2 — 0.0%</title></rect>
+<rect x="682.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1276, columns 2 and 3 — 1.9%</title></rect>
+<rect x="682.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1276, columns 3 and 4 — 2.7%</title></rect>
+<rect x="682.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1276, columns 4 and 5 — 11.0%</title></rect>
+<rect x="682.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1276, columns 5 and 6 — 6.7%</title></rect>
+<rect x="682.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1276, columns 6 and 7 — 7.5%</title></rect>
+<rect x="682.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1276, columns 7 and 8 — 0.0%</title></rect>
+<rect x="687.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 1 and 2 — 0.0%</title></rect>
+<rect x="687.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 2 and 3 — 0.0%</title></rect>
+<rect x="687.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 3 and 4 — 0.0%</title></rect>
+<rect x="687.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 4 and 5 — 0.0%</title></rect>
+<rect x="687.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 5 and 6 — 0.0%</title></rect>
+<rect x="687.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 6 and 7 — 0.0%</title></rect>
+<rect x="687.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1287, columns 7 and 8 — 0.0%</title></rect>
+<rect x="692.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1298, columns 1 and 2 — 9.9%</title></rect>
+<rect x="692.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1298, columns 2 and 3 — 9.5%</title></rect>
+<rect x="692.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1298, columns 3 and 4 — 20.0%</title></rect>
+<rect x="692.00" y="196.00" width="5.04" height="28.00" fill="#176479"><title>Cut 1298, columns 4 and 5 — 40.1%</title></rect>
+<rect x="692.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1298, columns 5 and 6 — 36.3%</title></rect>
+<rect x="692.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1298, columns 6 and 7 — 4.8%</title></rect>
+<rect x="692.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1298, columns 7 and 8 — 0.0%</title></rect>
+<rect x="697.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="697.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="697.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="697.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="697.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="697.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="697.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1309, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="702.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="702.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="702.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="702.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="702.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="702.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="702.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1320, columns 7 and 8 — incomplete layer</title></rect>
+<text x="699.0" y="337" font-size="13">1320</text>
+<rect x="707.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1331, columns 1 and 2 — 8.3%</title></rect>
+<rect x="707.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1331, columns 2 and 3 — 18.3%</title></rect>
+<rect x="707.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1331, columns 3 and 4 — 18.3%</title></rect>
+<rect x="707.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1331, columns 4 and 5 — 18.3%</title></rect>
+<rect x="707.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1331, columns 5 and 6 — 6.4%</title></rect>
+<rect x="707.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1331, columns 6 and 7 — 0.0%</title></rect>
+<rect x="707.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1331, columns 7 and 8 — 0.0%</title></rect>
+<rect x="712.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1342, columns 1 and 2 — 2.3%</title></rect>
+<rect x="712.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1342, columns 2 and 3 — 8.9%</title></rect>
+<rect x="712.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1342, columns 3 and 4 — 13.8%</title></rect>
+<rect x="712.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1342, columns 4 and 5 — 5.9%</title></rect>
+<rect x="712.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1342, columns 5 and 6 — 9.8%</title></rect>
+<rect x="712.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1342, columns 6 and 7 — 7.2%</title></rect>
+<rect x="712.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1342, columns 7 and 8 — 7.2%</title></rect>
+<rect x="717.00" y="109.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1353, columns 1 and 2 — 11.5%</title></rect>
+<rect x="717.00" y="138.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1353, columns 2 and 3 — 32.7%</title></rect>
+<rect x="717.00" y="167.00" width="5.04" height="28.00" fill="#093651"><title>Cut 1353, columns 3 and 4 — 51.7%</title></rect>
+<rect x="717.00" y="196.00" width="5.04" height="28.00" fill="#176479"><title>Cut 1353, columns 4 and 5 — 49.5%</title></rect>
+<rect x="717.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1353, columns 5 and 6 — 36.3%</title></rect>
+<rect x="717.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1353, columns 6 and 7 — 29.5%</title></rect>
+<rect x="717.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1353, columns 7 and 8 — 0.0%</title></rect>
+<rect x="722.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="722.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="722.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="722.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="722.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="722.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="722.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1364, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="727.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1375, columns 1 and 2 — 6.6%</title></rect>
+<rect x="727.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1375, columns 2 and 3 — 27.0%</title></rect>
+<rect x="727.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1375, columns 3 and 4 — 28.7%</title></rect>
+<rect x="727.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1375, columns 4 and 5 — 29.6%</title></rect>
+<rect x="727.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1375, columns 5 and 6 — 31.3%</title></rect>
+<rect x="727.00" y="254.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1375, columns 6 and 7 — 31.7%</title></rect>
+<rect x="727.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1375, columns 7 and 8 — 7.5%</title></rect>
+<rect x="732.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="732.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="732.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="732.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="732.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="732.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="732.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1386, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="737.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="737.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="737.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="737.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="737.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="737.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="737.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1397, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="742.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1408, columns 1 and 2 — 9.3%</title></rect>
+<rect x="742.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1408, columns 2 and 3 — 20.9%</title></rect>
+<rect x="742.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1408, columns 3 and 4 — 17.5%</title></rect>
+<rect x="742.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1408, columns 4 and 5 — 5.6%</title></rect>
+<rect x="742.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1408, columns 5 and 6 — 0.0%</title></rect>
+<rect x="742.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1408, columns 6 and 7 — 0.0%</title></rect>
+<rect x="742.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1408, columns 7 and 8 — 0.0%</title></rect>
+<rect x="747.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="747.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="747.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="747.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="747.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="747.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="747.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1419, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="752.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="752.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="752.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="752.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="752.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="752.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="752.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1430, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="757.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="757.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="757.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="757.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="757.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="757.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="757.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1441, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="762.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1452, columns 1 and 2 — 1.8%</title></rect>
+<rect x="762.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1452, columns 2 and 3 — 22.0%</title></rect>
+<rect x="762.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1452, columns 3 and 4 — 29.0%</title></rect>
+<rect x="762.00" y="196.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1452, columns 4 and 5 — 30.9%</title></rect>
+<rect x="762.00" y="225.00" width="5.04" height="28.00" fill="#389c9c"><title>Cut 1452, columns 5 and 6 — 31.0%</title></rect>
+<rect x="762.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1452, columns 6 and 7 — 0.1%</title></rect>
+<rect x="762.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1452, columns 7 and 8 — 0.0%</title></rect>
+<rect x="767.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1463, columns 1 and 2 — 0.0%</title></rect>
+<rect x="767.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1463, columns 2 and 3 — 0.0%</title></rect>
+<rect x="767.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1463, columns 3 and 4 — 0.0%</title></rect>
+<rect x="767.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1463, columns 4 and 5 — 0.0%</title></rect>
+<rect x="767.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1463, columns 5 and 6 — 2.0%</title></rect>
+<rect x="767.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1463, columns 6 and 7 — 20.1%</title></rect>
+<rect x="767.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1463, columns 7 and 8 — 7.5%</title></rect>
+<rect x="772.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="772.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="772.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="772.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="772.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="772.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="772.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1474, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="777.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 1 and 2 — 0.0%</title></rect>
+<rect x="777.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 2 and 3 — 0.0%</title></rect>
+<rect x="777.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 3 and 4 — 0.0%</title></rect>
+<rect x="777.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 4 and 5 — 0.0%</title></rect>
+<rect x="777.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 5 and 6 — 0.0%</title></rect>
+<rect x="777.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 6 and 7 — 0.0%</title></rect>
+<rect x="777.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1485, columns 7 and 8 — 0.0%</title></rect>
+<rect x="782.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 1 and 2 — 0.0%</title></rect>
+<rect x="782.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 2 and 3 — 0.0%</title></rect>
+<rect x="782.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 3 and 4 — 0.0%</title></rect>
+<rect x="782.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 4 and 5 — 0.0%</title></rect>
+<rect x="782.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 5 and 6 — 0.0%</title></rect>
+<rect x="782.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 6 and 7 — 0.0%</title></rect>
+<rect x="782.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1496, columns 7 and 8 — 0.0%</title></rect>
+<rect x="787.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1507, columns 1 and 2 — 0.0%</title></rect>
+<rect x="787.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1507, columns 2 and 3 — 0.0%</title></rect>
+<rect x="787.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1507, columns 3 and 4 — 0.0%</title></rect>
+<rect x="787.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1507, columns 4 and 5 — 16.4%</title></rect>
+<rect x="787.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1507, columns 5 and 6 — 16.4%</title></rect>
+<rect x="787.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1507, columns 6 and 7 — 25.5%</title></rect>
+<rect x="787.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1507, columns 7 and 8 — 0.0%</title></rect>
+<rect x="792.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 1 and 2 — 0.3%</title></rect>
+<rect x="792.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 2 and 3 — 0.8%</title></rect>
+<rect x="792.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 3 and 4 — 2.5%</title></rect>
+<rect x="792.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 4 and 5 — 4.1%</title></rect>
+<rect x="792.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 5 and 6 — 9.3%</title></rect>
+<rect x="792.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 6 and 7 — 4.1%</title></rect>
+<rect x="792.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1518, columns 7 and 8 — 0.0%</title></rect>
+<rect x="797.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1529, columns 1 and 2 — 0.0%</title></rect>
+<rect x="797.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1529, columns 2 and 3 — 0.0%</title></rect>
+<rect x="797.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1529, columns 3 and 4 — 1.4%</title></rect>
+<rect x="797.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1529, columns 4 and 5 — 11.0%</title></rect>
+<rect x="797.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1529, columns 5 and 6 — 21.3%</title></rect>
+<rect x="797.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1529, columns 6 and 7 — 16.6%</title></rect>
+<rect x="797.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1529, columns 7 and 8 — 1.4%</title></rect>
+<rect x="802.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="802.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="802.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="802.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="802.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="802.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="802.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1540, columns 7 and 8 — incomplete layer</title></rect>
+<text x="799.0" y="337" font-size="13">1540</text>
+<rect x="807.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 1 and 2 — 0.0%</title></rect>
+<rect x="807.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 2 and 3 — 0.0%</title></rect>
+<rect x="807.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 3 and 4 — 0.1%</title></rect>
+<rect x="807.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 4 and 5 — 0.1%</title></rect>
+<rect x="807.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 5 and 6 — 0.8%</title></rect>
+<rect x="807.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 6 and 7 — 2.1%</title></rect>
+<rect x="807.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1551, columns 7 and 8 — 0.2%</title></rect>
+<rect x="812.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 1 and 2 — 0.0%</title></rect>
+<rect x="812.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 2 and 3 — 4.3%</title></rect>
+<rect x="812.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 3 and 4 — 6.6%</title></rect>
+<rect x="812.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 4 and 5 — 2.3%</title></rect>
+<rect x="812.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 5 and 6 — 3.7%</title></rect>
+<rect x="812.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 6 and 7 — 2.9%</title></rect>
+<rect x="812.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1562, columns 7 and 8 — 0.0%</title></rect>
+<rect x="817.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 1 and 2 — 0.0%</title></rect>
+<rect x="817.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 2 and 3 — 3.2%</title></rect>
+<rect x="817.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 3 and 4 — 2.1%</title></rect>
+<rect x="817.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 4 and 5 — 6.3%</title></rect>
+<rect x="817.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 5 and 6 — 5.3%</title></rect>
+<rect x="817.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 6 and 7 — 2.1%</title></rect>
+<rect x="817.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1573, columns 7 and 8 — 0.0%</title></rect>
+<rect x="822.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1584, columns 1 and 2 — 0.0%</title></rect>
+<rect x="822.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1584, columns 2 and 3 — 0.9%</title></rect>
+<rect x="822.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1584, columns 3 and 4 — 2.6%</title></rect>
+<rect x="822.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1584, columns 4 and 5 — 4.1%</title></rect>
+<rect x="822.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1584, columns 5 and 6 — 7.8%</title></rect>
+<rect x="822.00" y="254.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1584, columns 6 and 7 — 25.3%</title></rect>
+<rect x="822.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1584, columns 7 and 8 — 0.0%</title></rect>
+<rect x="827.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 1 and 2 — 0.0%</title></rect>
+<rect x="827.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 2 and 3 — 0.0%</title></rect>
+<rect x="827.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 3 and 4 — 0.0%</title></rect>
+<rect x="827.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 4 and 5 — 0.0%</title></rect>
+<rect x="827.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 5 and 6 — 0.0%</title></rect>
+<rect x="827.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 6 and 7 — 3.3%</title></rect>
+<rect x="827.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1595, columns 7 and 8 — 0.5%</title></rect>
+<rect x="832.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="832.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="832.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="832.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="832.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="832.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="832.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1606, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="837.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="837.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="837.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="837.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="837.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="837.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="837.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1617, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="842.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="842.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="842.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="842.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="842.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="842.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="842.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1628, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="847.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="847.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="847.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="847.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="847.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="847.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="847.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1639, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="852.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="852.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="852.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="852.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="852.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="852.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="852.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1650, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="857.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1661, columns 1 and 2 — 0.0%</title></rect>
+<rect x="857.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1661, columns 2 and 3 — 0.0%</title></rect>
+<rect x="857.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1661, columns 3 and 4 — 0.1%</title></rect>
+<rect x="857.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1661, columns 4 and 5 — 0.6%</title></rect>
+<rect x="857.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1661, columns 5 and 6 — 2.1%</title></rect>
+<rect x="857.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1661, columns 6 and 7 — 15.2%</title></rect>
+<rect x="857.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1661, columns 7 and 8 — 0.8%</title></rect>
+<rect x="862.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 1 and 2 — 0.0%</title></rect>
+<rect x="862.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 2 and 3 — 0.0%</title></rect>
+<rect x="862.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 3 and 4 — 0.0%</title></rect>
+<rect x="862.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 4 and 5 — 0.9%</title></rect>
+<rect x="862.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 5 and 6 — 2.8%</title></rect>
+<rect x="862.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 6 and 7 — 8.6%</title></rect>
+<rect x="862.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1672, columns 7 and 8 — 0.5%</title></rect>
+<rect x="867.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1683, columns 1 and 2 — 0.1%</title></rect>
+<rect x="867.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1683, columns 2 and 3 — 0.8%</title></rect>
+<rect x="867.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1683, columns 3 and 4 — 4.4%</title></rect>
+<rect x="867.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1683, columns 4 and 5 — 7.5%</title></rect>
+<rect x="867.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1683, columns 5 and 6 — 15.7%</title></rect>
+<rect x="867.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1683, columns 6 and 7 — 10.7%</title></rect>
+<rect x="867.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1683, columns 7 and 8 — 0.0%</title></rect>
+<rect x="872.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 1 and 2 — 0.0%</title></rect>
+<rect x="872.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 2 and 3 — 0.1%</title></rect>
+<rect x="872.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 3 and 4 — 0.1%</title></rect>
+<rect x="872.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 4 and 5 — 0.4%</title></rect>
+<rect x="872.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 5 and 6 — 9.3%</title></rect>
+<rect x="872.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 6 and 7 — 3.7%</title></rect>
+<rect x="872.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1694, columns 7 and 8 — 0.1%</title></rect>
+<rect x="877.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1705, columns 1 and 2 — 0.9%</title></rect>
+<rect x="877.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1705, columns 2 and 3 — 3.5%</title></rect>
+<rect x="877.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1705, columns 3 and 4 — 6.2%</title></rect>
+<rect x="877.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1705, columns 4 and 5 — 12.4%</title></rect>
+<rect x="877.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1705, columns 5 and 6 — 20.6%</title></rect>
+<rect x="877.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1705, columns 6 and 7 — 0.0%</title></rect>
+<rect x="877.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1705, columns 7 and 8 — 0.0%</title></rect>
+<rect x="882.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1716, columns 1 and 2 — 1.5%</title></rect>
+<rect x="882.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1716, columns 2 and 3 — 6.5%</title></rect>
+<rect x="882.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1716, columns 3 and 4 — 9.8%</title></rect>
+<rect x="882.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1716, columns 4 and 5 — 19.1%</title></rect>
+<rect x="882.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1716, columns 5 and 6 — 23.6%</title></rect>
+<rect x="882.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1716, columns 6 and 7 — 18.3%</title></rect>
+<rect x="882.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1716, columns 7 and 8 — 7.1%</title></rect>
+<rect x="887.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1727, columns 1 and 2 — 0.2%</title></rect>
+<rect x="887.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1727, columns 2 and 3 — 2.8%</title></rect>
+<rect x="887.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1727, columns 3 and 4 — 12.3%</title></rect>
+<rect x="887.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1727, columns 4 and 5 — 9.3%</title></rect>
+<rect x="887.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1727, columns 5 and 6 — 9.1%</title></rect>
+<rect x="887.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1727, columns 6 and 7 — 1.2%</title></rect>
+<rect x="887.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1727, columns 7 and 8 — 0.0%</title></rect>
+<rect x="892.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1738, columns 1 and 2 — 6.2%</title></rect>
+<rect x="892.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1738, columns 2 and 3 — 21.3%</title></rect>
+<rect x="892.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1738, columns 3 and 4 — 28.8%</title></rect>
+<rect x="892.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1738, columns 4 and 5 — 29.6%</title></rect>
+<rect x="892.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1738, columns 5 and 6 — 18.6%</title></rect>
+<rect x="892.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1738, columns 6 and 7 — 6.9%</title></rect>
+<rect x="892.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1738, columns 7 and 8 — 0.0%</title></rect>
+<rect x="897.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1749, columns 1 and 2 — 0.9%</title></rect>
+<rect x="897.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1749, columns 2 and 3 — 10.2%</title></rect>
+<rect x="897.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1749, columns 3 and 4 — 15.7%</title></rect>
+<rect x="897.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1749, columns 4 and 5 — 11.1%</title></rect>
+<rect x="897.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1749, columns 5 and 6 — 12.3%</title></rect>
+<rect x="897.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1749, columns 6 and 7 — 3.4%</title></rect>
+<rect x="897.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1749, columns 7 and 8 — 0.0%</title></rect>
+<rect x="902.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1760, columns 1 and 2 — 3.4%</title></rect>
+<rect x="902.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1760, columns 2 and 3 — 13.1%</title></rect>
+<rect x="902.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1760, columns 3 and 4 — 13.8%</title></rect>
+<rect x="902.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1760, columns 4 and 5 — 13.9%</title></rect>
+<rect x="902.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1760, columns 5 and 6 — 15.0%</title></rect>
+<rect x="902.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1760, columns 6 and 7 — 11.8%</title></rect>
+<rect x="902.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1760, columns 7 and 8 — 0.4%</title></rect>
+<text x="899.0" y="337" font-size="13">1760</text>
+<rect x="907.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1771, columns 1 and 2 — 0.0%</title></rect>
+<rect x="907.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1771, columns 2 and 3 — 0.3%</title></rect>
+<rect x="907.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1771, columns 3 and 4 — 6.2%</title></rect>
+<rect x="907.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1771, columns 4 and 5 — 14.1%</title></rect>
+<rect x="907.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1771, columns 5 and 6 — 14.9%</title></rect>
+<rect x="907.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1771, columns 6 and 7 — 3.4%</title></rect>
+<rect x="907.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1771, columns 7 and 8 — 0.0%</title></rect>
+<rect x="912.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 1 and 2 — 0.0%</title></rect>
+<rect x="912.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 2 and 3 — 0.0%</title></rect>
+<rect x="912.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 3 and 4 — 7.8%</title></rect>
+<rect x="912.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 4 and 5 — 0.0%</title></rect>
+<rect x="912.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 5 and 6 — 0.0%</title></rect>
+<rect x="912.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 6 and 7 — 0.0%</title></rect>
+<rect x="912.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1782, columns 7 and 8 — 0.0%</title></rect>
+<rect x="917.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 1 and 2 — 0.0%</title></rect>
+<rect x="917.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 2 and 3 — 0.0%</title></rect>
+<rect x="917.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 3 and 4 — 0.0%</title></rect>
+<rect x="917.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 4 and 5 — 0.0%</title></rect>
+<rect x="917.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 5 and 6 — 0.0%</title></rect>
+<rect x="917.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 6 and 7 — 0.0%</title></rect>
+<rect x="917.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1793, columns 7 and 8 — 0.0%</title></rect>
+<rect x="922.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 1 and 2 — 0.0%</title></rect>
+<rect x="922.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 2 and 3 — 0.0%</title></rect>
+<rect x="922.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 3 and 4 — 4.3%</title></rect>
+<rect x="922.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 4 and 5 — 3.0%</title></rect>
+<rect x="922.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 5 and 6 — 3.0%</title></rect>
+<rect x="922.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 6 and 7 — 8.0%</title></rect>
+<rect x="922.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1804, columns 7 and 8 — 0.0%</title></rect>
+<rect x="927.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 1 and 2 — 1.8%</title></rect>
+<rect x="927.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 2 and 3 — 3.6%</title></rect>
+<rect x="927.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 3 and 4 — 3.6%</title></rect>
+<rect x="927.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 4 and 5 — 3.6%</title></rect>
+<rect x="927.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 5 and 6 — 7.1%</title></rect>
+<rect x="927.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 6 and 7 — 7.1%</title></rect>
+<rect x="927.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1815, columns 7 and 8 — 0.0%</title></rect>
+<rect x="932.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1826, columns 1 and 2 — 4.9%</title></rect>
+<rect x="932.00" y="138.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1826, columns 2 and 3 — 23.7%</title></rect>
+<rect x="932.00" y="167.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1826, columns 3 and 4 — 28.4%</title></rect>
+<rect x="932.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1826, columns 4 and 5 — 22.5%</title></rect>
+<rect x="932.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1826, columns 5 and 6 — 11.3%</title></rect>
+<rect x="932.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1826, columns 6 and 7 — 10.6%</title></rect>
+<rect x="932.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1826, columns 7 and 8 — 8.9%</title></rect>
+<rect x="937.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1837, columns 1 and 2 — 0.0%</title></rect>
+<rect x="937.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1837, columns 2 and 3 — 1.2%</title></rect>
+<rect x="937.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1837, columns 3 and 4 — 9.5%</title></rect>
+<rect x="937.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1837, columns 4 and 5 — 24.3%</title></rect>
+<rect x="937.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1837, columns 5 and 6 — 20.8%</title></rect>
+<rect x="937.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1837, columns 6 and 7 — 0.0%</title></rect>
+<rect x="937.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1837, columns 7 and 8 — 0.0%</title></rect>
+<rect x="942.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 1 and 2 — 0.0%</title></rect>
+<rect x="942.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 2 and 3 — 0.0%</title></rect>
+<rect x="942.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 3 and 4 — 0.0%</title></rect>
+<rect x="942.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 4 and 5 — 0.0%</title></rect>
+<rect x="942.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 5 and 6 — 0.0%</title></rect>
+<rect x="942.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 6 and 7 — 0.0%</title></rect>
+<rect x="942.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1848, columns 7 and 8 — 0.0%</title></rect>
+<rect x="947.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1859, columns 1 and 2 — 2.4%</title></rect>
+<rect x="947.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1859, columns 2 and 3 — 6.1%</title></rect>
+<rect x="947.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1859, columns 3 and 4 — 16.3%</title></rect>
+<rect x="947.00" y="196.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1859, columns 4 and 5 — 21.2%</title></rect>
+<rect x="947.00" y="225.00" width="5.04" height="28.00" fill="#87cfc4"><title>Cut 1859, columns 5 and 6 — 24.3%</title></rect>
+<rect x="947.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1859, columns 6 and 7 — 19.1%</title></rect>
+<rect x="947.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1859, columns 7 and 8 — 0.2%</title></rect>
+<rect x="952.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1870, columns 1 and 2 — 0.0%</title></rect>
+<rect x="952.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1870, columns 2 and 3 — 0.0%</title></rect>
+<rect x="952.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1870, columns 3 and 4 — 0.0%</title></rect>
+<rect x="952.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1870, columns 4 and 5 — 4.3%</title></rect>
+<rect x="952.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1870, columns 5 and 6 — 10.1%</title></rect>
+<rect x="952.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1870, columns 6 and 7 — 10.1%</title></rect>
+<rect x="952.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1870, columns 7 and 8 — 0.0%</title></rect>
+<rect x="957.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1881, columns 1 and 2 — 0.3%</title></rect>
+<rect x="957.00" y="138.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1881, columns 2 and 3 — 12.1%</title></rect>
+<rect x="957.00" y="167.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1881, columns 3 and 4 — 12.5%</title></rect>
+<rect x="957.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1881, columns 4 and 5 — 15.0%</title></rect>
+<rect x="957.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1881, columns 5 and 6 — 15.2%</title></rect>
+<rect x="957.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1881, columns 6 and 7 — 16.6%</title></rect>
+<rect x="957.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1881, columns 7 and 8 — 0.6%</title></rect>
+<rect x="962.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="962.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="962.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="962.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="962.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="962.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="962.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1892, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="967.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="967.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="967.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="967.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="967.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="967.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="967.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1903, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="972.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="972.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="972.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="972.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="972.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="972.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="972.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1914, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="977.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="977.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="977.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="977.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="977.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="977.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="977.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1925, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="982.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="982.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="982.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="982.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="982.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="982.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="982.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1936, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="987.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="987.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="987.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="987.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="987.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="987.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="987.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1947, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="992.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="992.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="992.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="992.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="992.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="992.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="992.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1958, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="997.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="997.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="997.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="997.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="997.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="997.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="997.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1969, columns 7 and 8 — incomplete layer</title></rect>
+<rect x="1002.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="1002.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="1002.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="1002.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="1002.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="1002.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="1002.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 1980, columns 7 and 8 — incomplete layer</title></rect>
+<text x="999.0" y="337" font-size="13">1980</text>
+<rect x="1007.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1991, columns 1 and 2 — 1.1%</title></rect>
+<rect x="1007.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1991, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1007.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1991, columns 3 and 4 — 3.3%</title></rect>
+<rect x="1007.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1991, columns 4 and 5 — 7.7%</title></rect>
+<rect x="1007.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1991, columns 5 and 6 — 12.1%</title></rect>
+<rect x="1007.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 1991, columns 6 and 7 — 12.1%</title></rect>
+<rect x="1007.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 1991, columns 7 and 8 — 0.0%</title></rect>
+<rect x="1012.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2002, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1012.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2002, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1012.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2002, columns 3 and 4 — 9.4%</title></rect>
+<rect x="1012.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 2002, columns 4 and 5 — 16.9%</title></rect>
+<rect x="1012.00" y="225.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 2002, columns 5 and 6 — 19.2%</title></rect>
+<rect x="1012.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 2002, columns 6 and 7 — 15.5%</title></rect>
+<rect x="1012.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2002, columns 7 and 8 — 0.0%</title></rect>
+<rect x="1017.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1017.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1017.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 3 and 4 — 7.1%</title></rect>
+<rect x="1017.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 4 and 5 — 0.0%</title></rect>
+<rect x="1017.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 5 and 6 — 0.0%</title></rect>
+<rect x="1017.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 6 and 7 — 0.0%</title></rect>
+<rect x="1017.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2013, columns 7 and 8 — 0.0%</title></rect>
+<rect x="1022.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2024, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1022.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2024, columns 2 and 3 — 0.3%</title></rect>
+<rect x="1022.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2024, columns 3 and 4 — 0.3%</title></rect>
+<rect x="1022.00" y="196.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 2024, columns 4 and 5 — 11.5%</title></rect>
+<rect x="1022.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2024, columns 5 and 6 — 9.2%</title></rect>
+<rect x="1022.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2024, columns 6 and 7 — 2.6%</title></rect>
+<rect x="1022.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2024, columns 7 and 8 — 0.0%</title></rect>
+<rect x="1027.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1027.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1027.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 3 and 4 — 0.0%</title></rect>
+<rect x="1027.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 4 and 5 — 0.0%</title></rect>
+<rect x="1027.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 5 and 6 — 0.0%</title></rect>
+<rect x="1027.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 6 and 7 — 0.0%</title></rect>
+<rect x="1027.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2035, columns 7 and 8 — 0.0%</title></rect>
+<rect x="1032.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2046, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1032.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2046, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1032.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2046, columns 3 and 4 — 0.0%</title></rect>
+<rect x="1032.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2046, columns 4 and 5 — 0.0%</title></rect>
+<rect x="1032.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2046, columns 5 and 6 — 0.0%</title></rect>
+<rect x="1032.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 2046, columns 6 and 7 — 15.0%</title></rect>
+<rect x="1032.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2046, columns 7 and 8 — 0.9%</title></rect>
+<rect x="1037.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2057, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1037.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2057, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1037.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2057, columns 3 and 4 — 0.0%</title></rect>
+<rect x="1037.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2057, columns 4 and 5 — 0.3%</title></rect>
+<rect x="1037.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2057, columns 5 and 6 — 3.8%</title></rect>
+<rect x="1037.00" y="254.00" width="5.04" height="28.00" fill="#c5e6df"><title>Cut 2057, columns 6 and 7 — 18.5%</title></rect>
+<rect x="1037.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2057, columns 7 and 8 — 2.5%</title></rect>
+<rect x="1042.00" y="109.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 1 and 2 — 0.0%</title></rect>
+<rect x="1042.00" y="138.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 2 and 3 — 0.0%</title></rect>
+<rect x="1042.00" y="167.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 3 and 4 — 0.0%</title></rect>
+<rect x="1042.00" y="196.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 4 and 5 — 0.0%</title></rect>
+<rect x="1042.00" y="225.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 5 and 6 — 0.2%</title></rect>
+<rect x="1042.00" y="254.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 6 and 7 — 3.3%</title></rect>
+<rect x="1042.00" y="283.00" width="5.04" height="28.00" fill="#ecf2f2"><title>Cut 2068, columns 7 and 8 — 0.5%</title></rect>
+<rect x="1047.00" y="109.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 1 and 2 — incomplete layer</title></rect>
+<rect x="1047.00" y="138.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 2 and 3 — incomplete layer</title></rect>
+<rect x="1047.00" y="167.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 3 and 4 — incomplete layer</title></rect>
+<rect x="1047.00" y="196.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 4 and 5 — incomplete layer</title></rect>
+<rect x="1047.00" y="225.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 5 and 6 — incomplete layer</title></rect>
+<rect x="1047.00" y="254.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 6 and 7 — incomplete layer</title></rect>
+<rect x="1047.00" y="283.00" width="5.04" height="28.00" fill="#ccbfb1"><title>Cut 2079, columns 7 and 8 — incomplete layer</title></rect>
+<text x="26" y="337" font-size="13">Cut</text>
+<rect x="103.00" y="359.00" width="22.00" height="15.00" fill="#ecf2f2"><title>0–10%</title></rect>
+<text x="132" y="372" font-size="13">0–10%</text>
+<rect x="231.00" y="359.00" width="22.00" height="15.00" fill="#c5e6df"><title>10–20%</title></rect>
+<text x="260" y="372" font-size="13">10–20%</text>
+<rect x="359.00" y="359.00" width="22.00" height="15.00" fill="#87cfc4"><title>20–30%</title></rect>
+<text x="388" y="372" font-size="13">20–30%</text>
+<rect x="487.00" y="359.00" width="22.00" height="15.00" fill="#389c9c"><title>30–40%</title></rect>
+<text x="516" y="372" font-size="13">30–40%</text>
+<rect x="615.00" y="359.00" width="22.00" height="15.00" fill="#176479"><title>40–50%</title></rect>
+<text x="644" y="372" font-size="13">40–50%</text>
+<rect x="743.00" y="359.00" width="22.00" height="15.00" fill="#093651"><title>50%+</title></rect>
+<text x="772" y="372" font-size="13">50%+</text>
+<rect x="871.00" y="359.00" width="22.00" height="15.00" fill="#ccbfb1"><title>over cap</title></rect>
+<text x="900" y="372" font-size="13">over cap</text>
+<text x="26" y="406" font-size="12">Cut counts unrolled rows after the initial blank window. Pair starts count from 0 at the axis. Hover for individual values.</text>
+</g></svg>

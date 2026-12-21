@@ -45,7 +45,46 @@ python3 scripts/rlife_manager.py resume runs/ship
 If a branch cannot split further, the manager pauses. You can add
 `--max-memory 12GiB` or `--threads 8` to `resume`. Keep the run directory
 intact. See [checkpoint details](ADAPTIVE_SEARCH.md#checkpointing-and-partitioning)
-for storage options and how the two engines split work.
+for storage options and how the engines split work.
+
+## Breadth-first search
+
+Use `--adaptive-returns=frontier` to explore short bands of rows across
+the whole queue. This experimental engine is useful when an open search
+spends a long time on deep branches. It can use considerably more memory.
+Automatic selection still uses the existing row and slice engines.
+
+```sh
+python3 scripts/rlife_manager.py start runs/frontier20 --max-memory 4GiB -- \
+  --adaptive-returns=frontier --rule B36/S245 --symmetry even 3c8-w20 \
+  --threads 16 --frontier-step 16 --frontier-lookahead 40 --frontier-cache 0 \
+  --phase-progress --phase-timings --partials none
+```
+
+This example advances up to 16 rows per round and tests survival for
+another 40. Omit `--frontier-lookahead` for automatic adjustment. A
+printed `frontier depth` is a completed round. The deepest individual
+probe may be well ahead of it. The first witness can come from a probe.
+Use `--return-by W` to require a blank return by W. To stop at a
+particular queue depth and resume later, use `--frontier-until H`.
+This leaves longer continuations open. Probes can still find a ship
+past H. Omit the option on resume to continue.
+
+Supported searches have orthogonal speed `0 < 2K < P <= 9`,
+asymmetric, odd or even symmetry and 1–20 free bits per row. That gives
+maximum physical widths of 20 asymmetric, 39 odd or 40 even. Large row
+domains can still make a search expensive. Select `=frontier` explicitly
+for these limits. At 2c/6, 2c/8 and 3c/9 one W tile contains two, two
+and three rows respectively. The queue depth counts individual rows.
+Here is a small period-9 test that returns at W = 82.
+
+```sh
+./rlife llsss --adaptive-returns=frontier --threads 4 --rule B37/S24678 \
+  --symmetry odd 2c9-w7 --return-by 82 --partials none --partial-output p9.rle
+```
+
+See [frontier options and correctness](ADAPTIVE_SEARCH.md#breadth-first-frontier)
+and [measurements](experiments/frontier/search-results/engine/README.md).
 
 ## Width and symmetry
 

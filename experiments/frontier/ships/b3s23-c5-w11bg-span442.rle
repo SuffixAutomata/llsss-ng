@@ -1,0 +1,10 @@
+#C Paul Tooke, Golly 4.2 Patterns/Life/Spaceships/short-thin.rle
+x = 11, y = 88, rule = B3/S23
+3b2ob2o$2bo3bobo$2bobobobo$3b2ob2o3$4b3o$3b3o2bo$2bo$9b2o$3bo4b2o$5b5o
+$6bobo$8b2o$6bo2bo$7b3o$3b4o$3b2o2bobo$4b3o2bo$6bo$b2o2bo$2b3obob3o$bo
+3bob2obo$2b2ob5o$2b2obob2o$4b3o$4bo$3bob3o$2b2o3bo$bo5bo$2bo3bo$3bo$b2
+ob2o$o3b3o$o$3bobo$5b2o$5bo$5b2o$b2o2b2o$b2obo$2b4o2bo$5bo2bo$6b2obo2$
+5bo$5b2o$5bobo$4b2ob2o$4b2obo$4bo2bo$2bo2bo$3b2o$3b3o$4b3o$5bobo$8bo$5
+bo$5bo$3b3o3bo$2bo2bo3b2o$bo3bo$6bo2b2o$5bo$2bo2bo$3bobo2bo$4b4o$5b3o$
+3b2obo$b3ob3o$bobobobo$2bo3bo$2bo3bo$2o5b2o$3o3b3o$bo5bo2$2b5o$3bob2o$
+3b4o$3bo2bo$3bo2bob3o$2b2obo2b3o$b3o2bob2o$bo3b2o$2bo4bo$b2o2b2o$b2o!

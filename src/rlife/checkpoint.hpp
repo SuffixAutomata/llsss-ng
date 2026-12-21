@@ -14,6 +14,7 @@ inline constexpr std::array<std::uint8_t, 16> checkpoint_magic_ = {
 };
 inline constexpr std::uint32_t checkpoint_version_ = 7;
 inline constexpr std::uint32_t adaptive_checkpoint_version_ = 8;
+inline constexpr std::uint32_t frontier_checkpoint_version_ = 9;
 inline constexpr std::uint32_t oldest_checkpoint_version_ = 4;
 inline constexpr std::size_t checkpoint_buffer_size_ = 8U * 1024U * 1024U;
 
@@ -374,13 +375,13 @@ inline void Solver::load_checkpoint(const std::string& path) {
   std::array<std::uint8_t, checkpoint_magic_.size()> magic{};
   reader.bytes(magic.data(), magic.size());
   const auto checkpoint_version = reader.u32();
-  if(magic != checkpoint_magic_ || checkpoint_version < oldest_checkpoint_version_ || checkpoint_version > adaptive_checkpoint_version_) {
+  if(magic != checkpoint_magic_ || checkpoint_version < oldest_checkpoint_version_ || checkpoint_version > frontier_checkpoint_version_) {
     throw std::runtime_error("unsupported checkpoint format: " + path);
   }
 
   const auto saved = read_config(reader, checkpoint_version);
   merge_checkpoint_config(saved);
-  if(checkpoint_version == adaptive_checkpoint_version_) {
+  if(checkpoint_version >= adaptive_checkpoint_version_) {
     // Pin the chosen engine. A new auto-selection policy must never
     // reinterpret a row queue as a slice frontier (or vice versa).
     if(options_.explicitly_set.contains("boundary_rows") || options_.boundary_gap || options_.rolling_cover ||
@@ -389,6 +390,38 @@ inline void Solver::load_checkpoint(const std::string& path) {
        (options_.partial_mode != PartialMode::None && options_.partial_mode != PartialMode::Record))
       throw std::runtime_error("cannot change adaptive search constraints on resume");
     options_.return_plan = reader.boolean() ? ReturnPlan::Rows : ReturnPlan::Slices;
+    if(checkpoint_version == frontier_checkpoint_version_) {
+      if(options_.return_plan != ReturnPlan::Rows)
+        throw std::runtime_error("invalid frontier checkpoint");
+      options_.return_plan = ReturnPlan::Frontier;
+      auto read_option = [&](const char* name, unsigned& option) {
+        const auto stored = reader.u32();
+        if(!options_.explicitly_set.contains(name))
+          option = stored;
+      };
+      auto& f = options_.frontier;
+      read_option("--frontier-step", f.step);
+      read_option("--frontier-lookahead", f.lookahead);
+      read_option("--frontier-target", f.target);
+      read_option("--frontier-cache", f.cache);
+      const auto mode = reader.u32();
+      if(mode > static_cast<unsigned>(FrontierOrder::Cycle))
+        throw std::runtime_error("invalid frontier ordering in checkpoint");
+      if(!options_.explicitly_set.contains("--frontier-order"))
+        f.order = static_cast<FrontierOrder>(mode);
+      const auto encoding = reader.u32();
+      if(encoding >= 0x46524e55U && encoding <= 0x46524e58U)
+        read_option("--frontier-pairs", f.pairs);
+      else if(encoding != 0x46524e54U)
+        throw std::runtime_error("unsupported frontier queue encoding");
+      if(encoding >= 0x46524e56U) {
+        frontier_progress_.probe = reader.u32();
+        if(frontier_progress_.probe > FrontierOptions::max_probe)
+          throw std::runtime_error("bad saved lookahead");
+      }
+      if(encoding >= 0x46524e57U)
+        frontier_progress_.goal = checkpoint_size(reader.u64(), "frontier goal");
+    }
     options_.return_by = reader.u32();
     options_.probe_returns = reader.u32();
     if(reader.boolean())
@@ -414,7 +447,7 @@ inline void Solver::load_checkpoint(const std::string& path) {
     row_choices_ = reader.u64();
     row_kept_ = reader.u64();
     const auto jobs = reader.u64();
-    if(jobs && options_.return_plan != ReturnPlan::Rows)
+    if(jobs && options_.return_plan == ReturnPlan::Slices)
       throw std::runtime_error("unexpected row jobs in slice checkpoint");
     for(std::uint64_t i = 0; i < jobs; ++i)
       row_jobs_.push_back(reader.vector_u64());
@@ -565,10 +598,23 @@ inline void Solver::save_checkpoint() {
     CheckpointWriter writer(output);
     writer.bytes(checkpoint_magic_.data(), checkpoint_magic_.size());
     const bool adaptive = options_.return_plan != ReturnPlan::Fixed;
-    writer.u32(adaptive ? adaptive_checkpoint_version_ : checkpoint_version_);
+    const bool frontier = options_.return_plan == ReturnPlan::Frontier;
+    writer.u32(frontier ? frontier_checkpoint_version_ : adaptive ? adaptive_checkpoint_version_ : checkpoint_version_);
     write_config(writer, options_);
     if(adaptive) {
       writer.boolean(use_row_cycle_);
+      if(frontier) {
+        const auto& f = options_.frontier;
+        writer.u32(f.step);
+        writer.u32(f.lookahead);
+        writer.u32(f.target);
+        writer.u32(f.cache);
+        writer.u32(static_cast<unsigned>(f.order));
+        writer.u32(0x46524e58U);
+        writer.u32(f.pairs);
+        writer.u32(frontier_progress_.probe);
+        writer.u64(frontier_progress_.goal);
+      }
       writer.u32(options_.return_by);
       writer.u32(options_.probe_returns);
       writer.boolean(options_.terminal_rows.has_value());
@@ -629,6 +675,17 @@ inline void Solver::save_checkpoint() {
   std::cout << "checkpoint saved: " << path.string();
   if(use_row_cycle_)
     std::cout << " (" << row_choices_ << " choices, " << row_jobs_.size() << " jobs, deepest " << deepest_prefix_ << ')';
+  if(options_.return_plan == ReturnPlan::Frontier && !row_jobs_.empty()) {
+    std::uint64_t count = 0;
+    for(const auto& block : row_jobs_)
+      count += block[1];
+    std::cout << " frontier=" << row_jobs_.front()[0];
+    if(row_jobs_.front()[0] != row_jobs_.back()[0])
+      std::cout << ".." << row_jobs_.back()[0];
+    std::cout << " prefixes=" << count;
+    if(frontier_progress_.goal > row_jobs_.front()[0])
+      std::cout << " goal=" << frontier_progress_.goal;
+  }
   std::cout << std::endl;
 }
 
@@ -689,7 +746,8 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
   if(options_.probe_returns)
     output << ",\n  \"probe_interval\": " << options_.probe_returns;
   if(options_.return_plan != ReturnPlan::Fixed)
-    output << ",\n  \"return_engine\": \"" << (use_row_cycle_ ? "rows" : "slices") << "\"";
+    output << ",\n  \"return_engine\": \"" << (options_.return_plan == ReturnPlan::Frontier ? "frontier" :
+                                                     use_row_cycle_ ? "rows" : "slices") << "\"";
   if(options_.return_plan != ReturnPlan::Fixed) {
     std::size_t units = row_jobs_.size();
     if(!use_row_cycle_)
@@ -704,7 +762,27 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
     output << ",\n  \"phase_trials\": " << row_phase_trials_;
   if(confirmed_through_)
     output << ",\n  \"no_return_through_w_position\": " << confirmed_through_;
-  if(options_.terminal_search())
+  if(options_.return_plan == ReturnPlan::Frontier) {
+    std::uint64_t count = 0;
+    std::map<std::size_t, std::uint64_t> levels;
+    for(const auto& block : row_jobs_) {
+      if(block.size() < 2)
+        throw std::runtime_error("invalid frontier block in status");
+      count += block[1];
+      levels[block[0]] += block[1];
+    }
+    const auto depth = count ? row_jobs_.front().at(0) : height_;
+    output << ",\n  \"frontier_height\": " << depth << ",\n  \"frontier_count\": " << count
+           << ",\n  \"frontier_lookahead\": " << frontier_progress_.probe;
+    if(count && frontier_progress_.goal > depth)
+      output << ",\n  \"frontier_goal\": " << frontier_progress_.goal;
+    if(count && row_jobs_.back().at(0) != depth)
+      output << ",\n  \"frontier_next_height\": " << row_jobs_.back().at(0);
+    output << ",\n  \"frontier_levels\": {";
+    for(auto [h, n] : levels)
+      output << (h == depth ? "" : ", ") << '"' << h << "\": " << n;
+    output << '}';
+  } else if(options_.terminal_search())
     output << ",\n  \"frontier_height\": " << (slices_.empty() ? height_ : slices_.front().depth());
   output << ",\n  \"checkpoint\": ";
   if(last_checkpoint_height_ == height_) {

@@ -99,6 +99,7 @@ public:
 // last evolution back to the chosen phase, including the two empty rows on
 // the far side. Size and work limits here only cause deferral to the DFS.
 template <class Cycle> class Ending {
+  using Row = ProjectedRow<Cycle::words>;
   using Set = Mask<Cycle::words>;
   using Relation = typename Cycle::Relation;
   using Candidates = typename Cycle::Candidates;
@@ -142,7 +143,7 @@ template <class Cycle> class Ending {
           if(y != x[s])
             return Answer::No;
         } else {
-          if(y == invalid || (s < p_ && !domains_[b].contains(y)))
+          if(y == std::numeric_limits<Row>::max() || (s < p_ && !domains_[b].contains(y)))
             return Answer::No;
           x[s] = y;
         }
@@ -173,7 +174,10 @@ template <class Cycle> class Ending {
         if constexpr(requires { table_.direct(a, b, y); })
           if(!table_.direct(a, b, y))
             return false;
-        seeds |= table_.inverse(a, b, y);
+        if constexpr(Cycle::words > 512)
+          table_.enumerate(a, b, y, [&](Row x) { seeds.set(x); });
+        else
+          seeds |= table_.inverse(a, b, y);
         return --budget_ < 0;
       }))
         return Answer::Defer;

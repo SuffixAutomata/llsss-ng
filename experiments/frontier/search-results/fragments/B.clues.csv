@@ -1,0 +1,5 @@
+root,group,packing,step,row,x,separated,left
+B,all,1,1,17,3,14,4
+B,all,1,2,5,4,4,0
+B,lag,1,1,17,3,16,5
+B,lag,1,2,5,4,5,0

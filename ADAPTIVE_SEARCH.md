@@ -29,7 +29,7 @@ For example, these are two distinct questions in Life.
 The first run has no length limit. The second has at most 57 flattened
 rows between the two 14-row windows. The tests use fresh background
 starts with the first-tile activity filter. The [manager](README.md#long-searches)
-can pause and resume both engines. The specialized
+can pause and resume all three engines. The specialized
 [odd HighLife launcher](experiments/adaptive/README.md#running-and-monitoring-from-a-terminal)
 uses a separate checkpoint format.
 
@@ -88,8 +88,9 @@ Resume with `./rlife llsss --load FILE`. Supply only runtime overrides such
 as `--threads`, `--max-memory`, `--partial-output` or `--status-output`.
 The saved output mode carries over. Add `--partials record` when resuming
 a row checkpoint created before record output was available.
-The version 8 checkpoint pins the engine, rule, geometry, edge conditions,
-first-tile filter and original W bound. Versions 4 through 7 remain
+Version 8 for rows and slices and version 9 for the breadth-first frontier
+pin the engine, rule, geometry, edge conditions, first-tile filter and
+original W bound. Versions 4 through 7 remain
 readable for ordinary searches.
 
 * **Rows.** Every worker returns the untried siblings at each active depth
@@ -108,6 +109,16 @@ readable for ordinary searches.
   resume in a different order. The manager reduces concurrency first,
   then splits the saved queue into disjoint groups. The shared row
   tables must still fit.
+* **Frontier.** The snapshot stores independent blocks of compressed
+  paths, their surviving row lists, any lower bounds proved by probing,
+  and the current goal and lookahead. Several depths may coexist. Each
+  block owns a disjoint set of continuations. An interrupted worker
+  discards the output of its unfinished block and keeps that input for
+  replay. A timer lets in-flight blocks finish. The manager
+  splits whole blocks on a memory stop. A loaded mixed queue finishes
+  every block short of the saved goal before the next round. Lookup
+  tables, local joins and the window cache are rebuilt.
+  All `--frontier-*` settings can be changed on resume.
 * **Slices.** A checkpoint stores the last committed trees and gates, the
   next cuts and the last proven bound. An interrupted sweep or ending join
   leaves the previous frontier available. Only a completed negative join
@@ -660,6 +671,341 @@ ancestor comparisons from that prefix. Exhaustion requires all workers
 and all pending branches to finish. Every positive answer from either
 representation is converted back to ordinary lattice order and checked
 by the solver's geometry and boundary rules before output.
+
+## Breadth-first frontier
+
+`--adaptive-returns=frontier` is an opt-in schedule for orthogonal
+searches with `0 < 2k < p <= 9`, a background right edge and 1–20 free
+bits per row. It accepts background, odd or even on the left. It uses the
+[projected row cycle](#rolling-rows-with-a-local-cycle-of-constraints)
+and the same finite ending and independent completion check as the row
+engine. It needs a blank start. Use `--return-by W` to bound the search or
+omit it to run until success, exhaustion or an external stop.
+
+| Option | Meaning |
+|---|---|
+| `--frontier-step N` | Maximum rows per breadth-first round, 1–32. Default 12, or p with `cycle`. The first two rounds advance one row each, and rounds starting inside the first active period advance at most four. |
+| `--frontier-until H` | Pause the queue at absolute depth H including the initial 2p blanks. Applies to this invocation only. Enables saving on pause unless `--save none` is explicit. |
+| `--frontier-lookahead N` | Survival probe beyond each new prefix. Use `auto` (default) or fix it at 0–64 rows. Zero disables probing. |
+| `--frontier-target N` | Soft count of queued prefixes for automatic probing, default 262,144. Omit the fixed lookahead to use it. |
+| `--frontier-cache N` | Direct-mapped table of recent windows, default 65,536 slots. Zero disables it. Rounded down to a power of two and reduced for small memory caps. |
+| `--frontier-order MODE` | `chronological` takes the earliest row, `projected` (default) permits adjacent swaps with isolated wraps, `irregular` also permits two consecutive wraps. `cycle` can choose a whole period together. The last two modes require coprime speed. |
+| `--frontier-pairs MODE` | For `2k < p < 3k` require common lower rows on small domains. `scaled` skips expensive products. `delayed` waits until the shared row is assigned. Zero runs the full test alone. Values 1–128 allow a temporary table for products up to N. At `auto` (default) only 3c/8 uses the test, without carrying a table. |
+
+Automatic lookahead starts at zero. At a completed cut, increase it by
+four rows if the queue exceeds the target, or by eight if it exceeds
+four times the target. Decrease it by four when the queue drops below
+one eighth of the target. Clamp it to 0–64. With a soft memory cap, the
+target is also limited to the number of paths that would fill one sixth
+of that cap at the current mean packed size. This reserves space for
+concurrent inputs, outputs, worker buffers and allocator overhead. One
+unexpectedly wide round can still exceed the cap. On a mixed restart
+the pending goal and automatic probe depth stay fixed for that round.
+
+The observation depth `--frontier-until H` shortens the last new step.
+It leaves all suffixes eligible and does not restrict the length of
+probes or change a finite ending bound. A probe can report a completion
+past H. A saved mixed round has to finish at its existing goal, even if
+that goal is greater than H. If the shallowest depth is already at or
+beyond H, no further step runs. A nonempty queue stopped this way has
+status `row_limit` and can be loaded again without the option. The
+manager pauses when the first branch reaches the observation depth.
+Other disk partitions can still be shallower.
+
+### What moves forward
+
+A queued item represents a concrete prefix through h rows, including the
+initial 2p blanks. At the cut there are p−k explicit lists of allowed
+whole rows. The k missing rows are existentially quantified in local
+transfers. A choice assigns one explicit row. A worker runs depth first
+only inside the current band and its bounded probes. All gaps are closed
+before either a probe or a queue boundary. The next round starts after
+all input blocks have been processed. Each disk partition follows this
+rule separately. The first completion wins, including a completion seen
+inside a probe. This gives no guarantee of minimum length.
+
+Neighboring items in a block share the equal part of their histories,
+even across changes of work assignment. A record stores a prefix length,
+replacement suffix, optional proof and the surviving lists. At 10 free
+bits a 64-bit word stores six rows or list lengths. At 16–20 bits it
+stores three 21-bit entries. In these packed encodings a nonempty list
+of length n stores n−1, so a full list fits. Every block
+starts with a full path. A block can move to another worker, checkpoint
+or disk partition independently. The historical path is used for
+reconstruction and cycle detection. After the initial activity and
+reflection filters, the physical continuation problem depends on the
+last 2p rows and, for unreduced speeds, the phase of the cut.
+
+For 2c/6, 2c/8 and 3c/9 the projected order uses chronological choices.
+One W tile contains gcd(k,p) rows. The first tile must contain activity
+somewhere. Individual rows in it may be blank. Depth, stride and probes
+count individual rows, including when a cut splits a tile. The jump
+from slot s to the next time phase is `jump[s]` in the
+[row ordering](src/rlife/row_cycle.hpp). At a cut h, the list at
+offset j is explicit exactly when `j + jump[(h+j) mod p] < p`. The
+output in that case lies before h. The jump map permutes the slots,
+so the number of wraps per period is still k. The queue stores the p−k
+lists in offset order and can rederive their positions from h alone.
+This keeps all phases of the requested period, even if they differ
+inside a tile.
+
+At 1–15 free bits, with pair policy `auto`, `scaled`, `delayed` or `0`,
+at least two workers and at least eight rows to advance, a worker can
+pass remaining branches of an expensive prefix to other workers after
+65,536 choices. Each transfer
+contains a contiguous prefix and any unconsumed proof. Every recipient
+works toward the same round goal. This can increase the number of blocks
+in a progress report. These transfers are internal to the round and do
+not create disk partitions.
+
+### Wide rows
+
+Period 9 adds c/9, 2c/9, 3c/9 and 4c/9. The number of free bits is the
+physical width for an asymmetric search, half the width rounded up
+for a mirror. A 16-bit all-live row has value 65,535. For 16–20 free
+bits both the working row and the invalid marker use 32 bits. Smaller
+problems keep their 16-bit rows. The legacy row engine retains its
+period-8 and 15-bit limits.
+
+The two end tables each cover six output columns. Between them the
+[middle transfer](src/rlife/wide_middle.hpp) consumes one column per
+step. It retains two overlapping bits of each unknown row. This gives
+four possible assignments for one equation and sixteen for two coupled
+equations. Reading from the right produces inverse lists in numeric
+order. This avoids tabulating triples of full-width inputs.
+
+When both lists are large, testing each source against each destination
+can dominate the work. For `F(M,X,U) = Y` the wide implementation can
+instead compute the union of all images of the allowed X. After l output
+columns, retain X from column l−1 on, the first l bits of Y, and the two
+crossing bits of U. Each step replaces one X bit by one Y bit. Two paths
+with the same retained state allow exactly the same remaining columns.
+Combining them cannot mix incompatible choices of X or U. For a second
+link apply `F(A,B,Y)` to the resulting Y set. Work space for a sweep
+is proportional to the row alphabet, still exponential in the width.
+At a fixed parent, several choices of the required output can use
+the same image. Cache it on demand until that parent is replaced.
+The large masks for finite endings live on the heap.
+
+Another common case is a fixed link on which different children
+leave different subsets of the parent's X list. At 16–20 bits a
+worker can keep a [support matrix](src/rlife/wide_support.hpp) per
+phase. For every target Y, bit i says whether parent value Xᵢ has
+support for that Y on the link. Intersect with the mask of surviving
+X indices and keep Y if the intersection is nonempty. The two-link
+case uses the same joint test as ordinary propagation. Only the
+needed 64-bit words of a matrix row are computed, and any word
+examined again is already exact.
+
+This cache includes the fixed rows, direct or projected link, ending
+class and both full lists in its key. It checks subset membership and
+falls back to ordinary propagation on a mismatch. Construction starts
+after repeated queries totaling at least one full product of domain
+sizes. Queries below 8,192 pairs, lists above 8,192 values and products
+above 12 × 2²⁰ pairs bypass it. This bounds the stored relation to
+about 1.5 MiB per phase per worker, plus row lists and allocation
+overhead. The cache belongs to a single search and is never required
+for a checkpoint or a negative result.
+
+At 16–20 free bits the initial block can be very expensive to expand.
+Split the first domain into groups of at most eight values. Each block
+stores its own group. All other initial domains are shared and can be
+rebuilt from the blank window. This makes even a fresh seed divisible
+by the partition manager.
+
+After leaving the initial cut, a 21-bit list length of 2²⁰ marks an
+omitted domain. The writer uses it for lists longer than 1,024 rows.
+At the round goal, if any domain crosses that threshold, leave all
+domains implicit. The same restoration pass can rebuild them together.
+Inside a round a donated range still has to remain explicit.
+For a cut at h and an omitted explicit list at offset j, let d be
+the jump from its slot. Rebuild the sorted list of X satisfying
+
+```text
+F(t[h+j−2p], t[h+j−p], X) = t[h+j−p+d].
+```
+
+All three known rows are in the saved window. Apply the forced blanks
+at a finite end and propagate support around the cycle again. Any real
+continuation satisfies the inverse and every support check. Earlier
+conditional tests can make the original list smaller, so rebuilding
+can repeat work.
+
+On a last chronological choice without probing, the measured cost
+of propagating support can be substantial. If the writer is about to
+omit a list, keep the two checks incident on the chosen row and defer
+the forward pass until the record is expanded. This requires an ordinary
+projected extension with no pending gap or pair table and more than 5p
+positions left before the forced ending. Such a queue can include
+prefixes that will fail immediately on restoration.
+
+The wide search can share work even on a single-row step. With the
+pair policy `auto`, `scaled`, `delayed` or `0`, a worker can hand off
+disjoint ranges of the first untried list at a contiguous cut. At 20
+bits it starts sharing after 256 choices. This threshold doubles for
+each bit less, up to 4,096. An unprobed one-row step eligible for
+deferred propagation uses 4,096 to amortize the cost of restoring the
+parent. This also gives a single worker intermediate points to save.
+Each range contains at most 1,024 values and is always stored. Any
+proved lower bound is stored separately. These jobs may have identical
+physical windows but different allowed next rows. They are never
+compared in the window cache until the round has moved past that row.
+The first output layer keeps one history per block. Subsequent layers
+pack up to eight histories per block.
+
+These changes limit the cost of **one** wide record. The number of
+records can still grow very quickly. On an unfamiliar wide rule,
+`--frontier-until` with `--frontier-lookahead 0` measures a shallow
+layer without launching a deep probe from each prefix.
+
+### Choosing a whole period
+
+At a fixed cut write A and B for the last two periods and X and U for
+the next two. For `i < p−k` the equation for Xᵢ has a known target, so
+Xᵢ has an explicit domain. For `i ≥ p−k` it determines Xⱼ, with
+`j = i+k−p`. The cycle mode retains the p−k variables Xₖ through Xₚ₋₁.
+Each of the last k carries the determined value Xⱼ as a label.
+
+* For `k ≤ i < p−k` an edge to Xᵢ₊ₖ requires
+  `F(Bᵢ,Xᵢ,Uᵢ) = Xᵢ₊ₖ` for some Uᵢ.
+* For `i ≥ p−k` an edge to Xⱼ₊ₖ requires both
+  `F(Bᵢ,Xᵢ,Uᵢ) = Uⱼ` and `F(Bⱼ,Xⱼ,Uⱼ) = Xⱼ₊ₖ`.
+
+Since 2k < p, the U variables on different edges are disjoint.
+Consequently every closed path gives exactly one X with at least one
+supporting U. Each supported X appears once regardless of how many
+such U exist. This is exact for these two periods subject to the
+incoming lists. Further continuation can fail.
+
+Start in the smallest layer. Propagate a bit per starting value
+backwards around the cycle. During traversal take only edges that can
+reach that same start. As each edge becomes known it supplies one
+explicit U list for the next cut. Test that list against the preceding
+one immediately. Losing all support removes every suffix below the
+current path. Check the closing link before enqueuing or continuing.
+The [implementation](src/rlife/frontier_band.hpp) falls back to single
+rows if a layer exceeds 32 candidates, the next cut is too close, or
+the first activity, reflection or blank-end checks need chronological
+rows. Use a step and probe at least p to exercise this option in both.
+
+### Which work can be dropped
+
+1. At a contiguous cut, assign one explicit row and test all its allowed
+   values. Rebuild the newly exposed inverse list and propagate support
+   around the cycle while lists shrink. The lists impose necessary
+   conditions. They may include values for which the witnesses on adjacent
+   links disagree. Every actual completion supplies consistent witnesses
+   for all the links, so its next value stays available.
+2. With `irregular`, choose among moves that can still reach the next
+   contiguous cut. A small subset table enforces the
+   [gap conditions](#changing-the-order-while-keeping-a-local-boundary).
+   Demand a factor of two reduction in list size before opening a gap.
+   Two consecutive wraps require three linked equations. Split the strip
+   into two column groups and match two overlap bits in each of three
+   unknown rows. The outer groups must agree on all six bits and use the
+   same source row. Widths 13–20 use the middle-cell check with explicit
+   intermediate values. No gap is opened near a potential blank return,
+   during orientation selection or near a finite ending.
+3. At 2c/5, 3c/7, 3c/8 and 4c/9 the optional stronger join looks for the
+   **same** lower rows supporting successive links. With x at h, let
+   Z, M, U and N have offsets p−2k, p−k, p and 2p−k. After k moves Z
+   is known and M, U, N have become the new Z, M and Q. A small complete
+   table can supply all possible Q for this assignment. Later constraints
+   can shrink that set. An oversized or incomplete table is ignored.
+   These tables stay local to the worker's stack. With automatic pairs,
+   3c/8 at nine or ten free bits also compares the number of (Z,M)
+   pairs with four times the next chronological domain size. Skip the
+   join above that threshold. Its cost grows with the number of pairs
+   and its potential saving grows with the number of next choices.
+   `--frontier-pairs scaled` applies this cost comparison at any of
+   these four speeds, without carrying tables. It also allows workers
+   to split branches. Skipping this optional rejection keeps all the
+   ordinary supports. Explicit `--frontier-pairs 0` omits the cost
+   comparison and keeps the same absolute size limits.
+
+   With `--frontier-pairs delayed`, wait p−2k chronological choices
+   until Z is known. Ordinary expansion has just built the V list and
+   reduced M and Y. Reuse all three lists. Relative to Z at offset
+   zero, X, V, M and Y lie at 2k−p, p−k, k and 3k−p. For each M,
+   enumerate the Q values below Z that can come from V and produce M.
+   A [three-link transfer](src/rlife/row_projection.hpp) then checks
+   whether a single Q can lead to N below M, U below X, and finally Y.
+   Keep every M and every Y with at least one such witness. If Y shrank,
+   propagate again starting there. This avoids building lists for Z
+   values that are never tried. It also gives up any rejection that
+   might have prevented a trial of Z.
+
+   The delayed check runs at a chronological choice with more than 4p
+   free rows, at most 128 V values, at most four M values and at most 32
+   (M,Y) pairs. The limits control cost. Outside them the ordinary
+   support calculation is unchanged. Every complete continuation gives
+   a witness at every tested link. The transfer forgets the pairs after
+   reducing the two lists, so no additional checkpoint state is needed.
+4. A probe searches for one continuation to the requested horizon.
+   Failure of every branch eliminates the prefix. A witness keeps the
+   entire prefix alive. A budget of 8,192 choices bounds each probe.
+   A budget stop always keeps the prefix. Both a successful probe and
+   one that reaches its budget can establish that earlier chronological
+   siblings all failed. The stored lower bound is inclusive. At a budget
+   stop it can include the first untried row, which must remain available
+   on resume. Only assigned rows before the first gap and, if contiguous,
+   that untried choice can contribute to the bound. Irregular and whole
+   cycle probes omit this optimization. A worker that changes order may
+   ignore any unused part of the bound.
+5. Compare complete 2p-row windows after the first active period. The
+   jump is constant k for coprime velocities. For unreduced velocities
+   include h modulo p in the comparison. Equal states have
+   identical physical continuation equations, even at different depths.
+   The earlier prefix has at least as much height available under a
+   finite bound. A valid suffix can be attached to the equal, shallower
+   window. Ordering, proved failures and necessary domain filters do not
+   exclude such a suffix. The cache inserts only surviving windows at
+   chronological round boundaries, where every prior entry is at equal
+   or smaller depth.
+   Hash collisions, evictions and lock contention only lose opportunities
+   to merge. A hit requires equality of every row.
+6. Even with the cache off, an unbounded search compares each queued
+   window with earlier windows of the same phase on its own path.
+   Deleting a loop preserves first activity and gives a shorter witness.
+   The finite number of windows and bounded distance between queue cuts
+   suffice for termination with unlimited resources. A pause, interrupted
+   probe or resource limit supplies no negative result.
+
+### Reading a run
+
+`--phase-progress` reports the completed cut depth, inputs, candidate
+prefixes generated before deduplication and probing, and surviving
+outputs. `bytes` measures the packed output payload. `rss` is peak
+process memory in bytes. Long rounds also print blocks processed.
+Blocks can vary greatly in cost. A resumed mixed round reports the
+remaining shallow input and the full output, including already saved
+deeper blocks.
+
+`--phase-timings` breaks out probe choices, outright probe failures,
+budget stops, duplicate windows, conditional table lookups and proved
+choices skipped. Probe choices are included in `choices`. A choice is a
+row value tried and `kept` counts values passing the local extension.
+For whole periods these counters instead include tested edges, including
+the closing edge. The cycle counters show construction attempts, layer
+overflows, empty relations and paths reaching the final support check.
+Changing order can change the work represented by one choice.
+Neither count measures the queue length. The frontier counters describe
+the current invocation. Cumulative `choices` and `kept` survive a resume.
+A parent retains historical counters when splitting. Children start at
+zero. Different probes, caches and orders can change the amount of work.
+
+On a pause use `frontier_levels` for the number of paths at each depth.
+`frontier_height` is the earliest depth, `frontier_next_height` the
+deepest when there are several. `frontier_goal` gives a pending round's
+destination and `frontier_count` counts all entries.
+`partition_units` counts independent blocks. The generic `height` field
+stays at the original blank height until a completion. Each resume
+starts a new deepest-prefix record. A manager status line with
+`saved_frontier` describes the last completed solver invocation for
+the active branch. The solver's checkpoint lines and `--phase-progress`
+give more recent depths during a long invocation.
+
+See the [timings and reproduction commands](experiments/frontier/search-results/engine/README.md).
 
 ## Measurements
 

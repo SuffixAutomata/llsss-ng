@@ -1,0 +1,17 @@
+#C B36/S245 2c/5 odd, verified all-phase width 19, active span 463
+#C LLSSS odd19 batch, first seen in run01
+x = 19, y = 92, rule = B36/S245
+b4o9b4o$2b2o11b2o$7b5o$bo3bob5obo3bo$6b7o2$7bo3bo$6bo2bo2bo$5bo3bo3bo$
+5bo3bo3bo$8bobo$5b4ob4o$5b4ob4o$4b2o7b2o$7bobobo$2b3ob3ob3ob3o$bo3b3o3
+b3o3bo$o4b3o3b3o4bo$bo5bobobo5bo$2bo3b2obob2o3bo$2bo3b2o3b2o3bo$7bobob
+o$6bo2bo2bo$5bo2b3o2bo$6bo5bo$4b11o$6bo5bo$3b2obo5bob2o$2bob2o2bobo2b2
+obo$b2obob7obob2o$b2o4bobobo4b2o$3bo4b3o4bo$b2o2b9o2b2o$bo2b2obobobob2
+o2bo$2b5o5b5o$2bob4o3b4obo$3b3obo3bob3o$3bobo7bobo$b3obo7bob3o$3bo11bo
+$bo3bo7bo3bo$2bobo9bobo$4bo9bo$2b2o11b2o2$4bo9bo$3bobo7bobo$3b2o9b2o$3
+bobobo3bobobo$2b2obobo3bobob2o$b2ob2o2b3o2b2ob2o$bobo4bobo4bobo$2b3o2b
+obobo2b3o$9bo$4b2o2bobo2b2o$3b3o7b3o$4bo2bo3bo2bo$3bo2bo5bo2bo$5b4ob4o
+$6bobobobo$6b2o3b2o$6b2obob2o$5b2o5b2o$8bobo$5bobobobobo$7b2ob2o$4b2ob
+o3bob2o$6b3ob3o$8b3o2$9bo2$8bobo$7bobobo$8b3o$8bobo$7bo3bo$4b2o2bobo2b
+2o$2bobo4bo4bobo$3b2o2b5o2b2o$3b3o7b3o$3bobo7bobo$5bobo3bobo$3b3o2b3o2
+b3o$6bo5bo$6b2obob2o$4bo3bobo3bo$5bo3bo3bo$5bo2bobo2bo$3b3o7b3o$4b2o2b
+obo2b2o$3bo11bo!

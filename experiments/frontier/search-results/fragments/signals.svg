@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 1120 360" font-family="system-ui, sans-serif">
+<title>Edit recurrence and local propagation on stored even-20 records</title>
+<rect width="100%" height="100%" fill="#fafffc" rx="14"/>
+<text x="31" y="36" font-size="21" font-weight="650" text-anchor="start" fill="#152f38">Short changes recur in distant branches</text>
+<text x="31" y="63" font-size="14" font-weight="400" text-anchor="start" fill="#50666c">Same signed component in another subtree, across 797,500 forks</text>
+<path d="M79,290 L515,290" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="69" y="295" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">0%</text>
+<path d="M79,242.5 L515,242.5" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="69" y="247.5" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">25%</text>
+<path d="M79,195 L515,195" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="69" y="200" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">50%</text>
+<path d="M79,147.5 L515,147.5" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="69" y="152.5" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">75%</text>
+<path d="M79,100 L515,100" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="69" y="105" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">100%</text>
+<text x="79" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">0</text>
+<text x="151.667" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">4</text>
+<text x="224.333" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">8</text>
+<text x="297" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">12</text>
+<text x="369.667" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">16</text>
+<text x="442.333" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">20</text>
+<text x="515" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">24</text>
+<text x="297" y="338" font-size="14" font-weight="400" text-anchor="middle" fill="#152f38">Rows after the initial edit</text>
+<polyline points="79.00,100.03 151.67,100.03 169.83,104.34 206.17,104.34 224.33,179.23 260.67,245.61 297.00,253.63 351.50,287.10 369.67,288.94 442.33,289.95 515.00,290.00" fill="none" stroke="#087266" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="79" cy="100.029" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="151.667" cy="100.029" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="169.833" cy="104.338" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="206.167" cy="104.338" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="224.333" cy="179.229" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="260.667" cy="245.61" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="297" cy="253.628" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="351.5" cy="287.102" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="369.667" cy="288.944" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="442.333" cy="289.945" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="515" cy="289.997" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<path d="M95,81 L115,81" fill="none" stroke="#087266" stroke-width="3"/>
+<text x="121" y="86" font-size="13" font-weight="400" text-anchor="start" fill="#087266">Even width 20</text>
+<text x="587" y="36" font-size="21" font-weight="650" text-anchor="start" fill="#152f38">Known endpoints trigger local implications</text>
+<text x="587" y="63" font-size="14" font-weight="400" text-anchor="start" fill="#50666c">Fraction of 24-row trial records completely forced by the two ends</text>
+<path d="M635,290 L1071,290" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="625" y="295" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">0%</text>
+<path d="M635,242.5 L1071,242.5" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="625" y="247.5" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">25%</text>
+<path d="M635,195 L1071,195" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="625" y="200" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">50%</text>
+<path d="M635,147.5 L1071,147.5" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="625" y="152.5" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">75%</text>
+<path d="M635,100 L1071,100" fill="none" stroke="#dce5e2" stroke-width="1"/>
+<text x="625" y="105" font-size="13" font-weight="400" text-anchor="end" fill="#50666c">100%</text>
+<text x="635" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">5</text>
+<text x="714.273" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">7</text>
+<text x="793.545" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">9</text>
+<text x="872.818" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">11</text>
+<text x="952.091" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">13</text>
+<text x="1031.36" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">15</text>
+<text x="1071" y="313" font-size="14" font-weight="400" text-anchor="middle" fill="#50666c">16</text>
+<text x="853" y="338" font-size="14" font-weight="400" text-anchor="middle" fill="#152f38">Number of final rows supplied, in addition to the fixed past</text>
+<polyline points="635.00,290.00 674.64,290.00 714.27,290.00 753.91,290.00 793.55,247.26 833.18,166.32 872.82,145.32 912.45,110.92 952.09,102.17 991.73,101.62 1031.36,100.02 1071.00,100.00" fill="none" stroke="#087266" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="635" cy="290" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="674.636" cy="290" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="714.273" cy="290" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="753.909" cy="290" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="793.545" cy="247.263" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="833.182" cy="166.319" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="872.818" cy="145.323" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="912.455" cy="110.917" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="952.091" cy="102.172" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="991.727" cy="101.62" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="1031.36" cy="100.018" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<circle cx="1071" cy="100" r="4.5" fill="#087266" stroke="#fff" stroke-width="1.25"/>
+<path d="M651,81 L671,81" fill="none" stroke="#087266" stroke-width="3"/>
+<text x="677" y="86" font-size="13" font-weight="400" text-anchor="start" fill="#087266">Family A</text>
+<polyline points="635.00,290.00 674.64,290.00 714.27,290.00 753.91,290.00 793.55,267.25 833.18,190.97 872.82,120.69 912.45,102.95 952.09,100.00 991.73,100.00 1031.36,100.00 1071.00,100.00" fill="none" stroke="#b64c15" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="635" cy="290" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="674.636" cy="290" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="714.273" cy="290" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="753.909" cy="290" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="793.545" cy="267.252" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="833.182" cy="190.971" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="872.818" cy="120.689" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="912.455" cy="102.948" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="952.091" cy="100" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="991.727" cy="100" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="1031.36" cy="100" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<circle cx="1071" cy="100" r="4.5" fill="#b64c15" stroke="#fff" stroke-width="1.25"/>
+<path d="M776,81 L796,81" fill="none" stroke="#b64c15" stroke-width="3"/>
+<text x="802" y="86" font-size="13" font-weight="400" text-anchor="start" fill="#b64c15">Family B</text>
+<path d="M558,18 L558,338" fill="none" stroke="#dce5e2" stroke-width="1"/>
+</svg>

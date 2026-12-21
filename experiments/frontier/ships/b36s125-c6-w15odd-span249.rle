@@ -1,0 +1,7 @@
+#C DroneBetter, https://conwaylife.com/forums/viewtopic.php?p=224449 (2x2, March 18, 2024)
+x = 15, y = 40, rule = B36/S125
+5b5o$5bobobo$6bobo2$bo3bobobo3bo$obo2bo3bo2bobo$3bobo3bobo$6b3o$4b3ob3
+o$bo2bo2bo2bo2bo$b3o7b3o$o3bo5bo3bo2$2bo9bo$b3o7b3o$2b2o7b2o$3bob2ob2o
+bo$4bobobobo$6bobo$4b3ob3o$3bobo3bobo$2bo9bo$b2o9b2o$bo3bo3bo3bo$4b3ob
+3o$4b2o3b2o$6b3o$4bob3obo$5bo3bo$6b3o$6b3o2$2b2obo3bob2o$2bo4bo4bo$3bo
+3bo3bo$2bo9bo$2bo9bo$5bo3bo$4bo5bo$3bo7bo!
