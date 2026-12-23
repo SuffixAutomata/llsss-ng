@@ -112,6 +112,14 @@ void check(const RuleTable& rule, EdgeMode edge, unsigned bits, unsigned trials)
       compare(example);
     if(mid_example != invalid)
       compare(mid_example);
+    if constexpr(Words == 16) {
+      const Row targets[] = {row(), row(), i%2 && example != invalid ? example : row()};
+      const bool hit = std::ranges::any_of(targets, [&](Row y) { return reached[y] == i; });
+      if(table.chain(a, sources, c, d, e, f, targets) != hit ||
+         table.chain(a, sources, c, d, e, f, {}) ||
+         table.chain(a, {}, c, d, e, f, targets))
+        throw std::logic_error("grouped three-row column mismatch");
+    }
     if(bits <= 9) {
       for(unsigned z = 0; z < size; ++z)
         compare(z);
@@ -519,6 +527,9 @@ int main() {
   check<2>(common, EdgeMode::Even, 7, 128);
   check<4>(other, EdgeMode::Background, 8, 128);
   check<8>(common, EdgeMode::Odd, 9, 256);
+  check<16>(common, EdgeMode::Even, 10, 256);
+  check<16>(common, EdgeMode::Odd, 10, 128);
+  check<16>(other, EdgeMode::Background, 10, 128);
   check<16>(other, EdgeMode::Even, 10, 256);
   check<32>(common, EdgeMode::Background, 11, 128);
   check<64>(common, EdgeMode::Even, 12, 128);

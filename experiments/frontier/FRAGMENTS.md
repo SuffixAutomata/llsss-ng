@@ -16,6 +16,7 @@ order for recovering one answer can destroy sharing across a family.
 
 [Interactive replay](search-results/fragments/viewer.html) ·
 [Data and reproduction](fragments/README.md) ·
+[Follow-up timings](CONTACTS.md) ·
 [Previous late-queue experiment](LATE.md) · [Earlier roadmap](ROADMAP.md)
 
 All measurements below are offline. They use stored paths, local truth

@@ -570,6 +570,34 @@ public:
       for(unsigned w = 0; w < 4; ++w) {
         if(!low[w] || !high[w])
           continue;
+#if defined(__AVX2__)
+        if constexpr(Words == 16) {
+          static_assert(sizeof(Lane) == 2);
+          // For this W overlap, pull each half of the compatible W
+          // values back to V. Each inverse has four 16-bit lanes, one
+          // per V overlap. Keep the U overlap until both sides agree.
+          Word vl = 0, vr = 0;
+          for(unsigned x = low[w]; x; x &= x-1)
+            vl |= std::bit_cast<Word>(l[std::countr_zero(x) + ((w&1) << (lower-1))]);
+          if(!vl)
+            continue;
+          for(unsigned x = high[w]; x; x &= x-1)
+            vr |= std::bit_cast<Word>(r[2*std::countr_zero(x) + (w>>1)]);
+          if(!vr)
+            continue;
+          const auto blocked = [](const auto& rows, Word bits) {
+            const auto f = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows.data()));
+            return _mm256_cmpeq_epi16(_mm256_and_si256(f, _mm256_set1_epi64x(bits)), _mm256_setzero_si256());
+          };
+          for(auto b : bs) {
+            const auto left = blocked(rel.left.forward[base_.low(a, b)], vl);
+            const auto right = blocked(rel.right.forward[right_key(a, b)], vr);
+            if(_mm256_movemask_epi8(_mm256_or_si256(left, right)) != -1)
+              return true;
+          }
+          continue;
+        }
+#endif
         Choices vl{}, vr{};
         for(auto x = low[w]; x; x &= x-1) {
           const auto& mask = l[std::countr_zero(x) + ((w&1) << (lower-1))];
@@ -592,6 +620,14 @@ public:
       }
       return false;
     }
+  }
+
+  bool chain(Row a, std::span<const Row> bs, Row c, Row d, Row e, Row f,
+             std::span<const Row> targets) const {
+    for(auto z : targets)
+      if(triple(a, bs, c, d, e, f, z))
+        return true;
+    return false;
   }
 
   // When Z is committed we need the surviving Y rows themselves.

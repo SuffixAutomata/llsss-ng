@@ -295,7 +295,9 @@ inline bool projectable(const Order& order) {
 
 enum class LowerJoin { Standard, Scaled, Delayed };
 
-template <unsigned Words> class ProjectedCycle {
+// Experiments can substitute a transfer implementation while replaying
+// the same projected choices. Normal builds use the original table.
+template <unsigned Words, class Transfer = Projection<Words>> class ProjectedCycle {
   using Row = ProjectedRow<Words>;
   using Values = std::vector<Row>;
   const Order& order_;
@@ -312,7 +314,7 @@ template <unsigned Words> class ProjectedCycle {
   };
 
 public:
-  using Relation = Projection<Words>;
+  using Relation = Transfer;
   using Payload = std::array<Values, Order::max_period>;
   static constexpr unsigned words = Words;
   const Relation table;
@@ -694,6 +696,13 @@ private:
       if constexpr(carry)
         if(links && links->collecting())
           return links->collect(table, z, m, t[-k], t[-p], t[0], qs, ys);
+#if defined(__AVX2__)
+      // With ten independent bits the two five-cell halves can
+      // contract all three transfers in 16 lanes. This is the same
+      // existential test on Q,N,U as the nested loop below.
+      if constexpr(Words == 16)
+        return table.chain(z, qs, t[-k], m, t[-p], t[0], ys);
+#endif
       for(auto y : ys) {
         bool hit = false;
         table.materialize(t[-k], {&m, 1}, t[-p], t[0], y, [&](Row u) {

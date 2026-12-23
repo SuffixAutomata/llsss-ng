@@ -1,5 +1,20 @@
 # Choosing a two-column separator along a known ship
 
+For the broader question of what the frontier should retain, start
+with the [representation survey](REPRESENTATION.md). Its
+[interactive experiments](search-results/representation/explorer.html)
+compare phase orders, candidate counts and incomplete selection.
+The [hidden row counts](representation/WEIGHTS.md) help
+[choose a family](representation/VOLUME.md) and prioritize
+[a short pass within it](representation/GRID.md). The
+[saved routes panel](search-results/representation/explorer.html#archive)
+shows how the policy affects later layers. The
+[sibling groups panel](search-results/representation/explorer.html#siblings)
+shows [what it costs](representation/TURNS.md) to finish the
+selected branches or stop at their first witnesses.
+The [reproduction guide](representation/README.md) includes checks
+that work without the local checkpoint archives.
+
 For measurements on ordinary search branches, see [Sampling a running row search](SEARCH.md).
 For the new solver, see [breadth-first search](../../ADAPTIVE_SEARCH.md#breadth-first-frontier)
 and the [ARM runs](search-results/engine/README.md).
@@ -11,6 +26,10 @@ The [cell and neighborhood measurements](FRAGMENTS.md) compare moving
 seams with local repairs and joint propagation between overlapping
 updates. The [offline viewer](search-results/fragments/viewer.html)
 replays a supplied ship one decision at a time.
+The [transfer and selection timings](CONTACTS.md) test whether choosing
+a local representation pays for itself on the late even-20 traces.
+The [temporary seam bounds](TEMPORARY_SEAMS.md) estimate how much
+work could be shared within a group of siblings.
 
 The experiment asks whether four rows of local alternatives predict a useful
 place to split a family of eight-row continuations. The strongest example
