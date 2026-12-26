@@ -81,16 +81,47 @@ public:
     return compose(s, a, b, c, d);
   }
 
+  // The function with a, b and c fixed, for evaluating many rows d.
+  class Bound {
+    friend class DiagonalRow;
+    const DiagonalRow* row_;
+    unsigned s_, base_ = 0;
+    std::array<unsigned, 5> keys_;
+
+  public:
+    Function operator()(Row d) const {
+      if(row_->bits_ <= 5)
+        return row_->direct_[s_][base_ | d];
+      return row_->finish(s_, keys_, row_->expanded_[1 - s_][d] >> s_);
+    }
+  };
+  Bound bind(unsigned s, Row a, Row b, Row c) const {
+    Bound out;
+    out.row_ = this;
+    out.s_ = s;
+    if(bits_ <= 5)
+      out.base_ = ((((a << bits_) | b) << bits_) | c) << bits_;
+    else
+      out.keys_ = history(s, a, b, c);
+    return out;
+  }
+
 private:
-  Function compose(unsigned s, Row a, Row b, Row c, Row d) const {
-    const auto& same = expanded_[s];
-    const auto& other = expanded_[1 - s];
-    const unsigned A = same[a] >> 1, B = other[b] >> s, C = same[c], D = other[d] >> s;
+  // One lookup key per three output cells, still without the d row.
+  std::array<unsigned, 5> history(unsigned s, Row a, Row b, Row c) const {
+    const unsigned A = expanded_[s][a] >> 1, B = expanded_[1 - s][b] >> s, C = expanded_[s][c];
+    std::array<unsigned, 5> keys;
+    for(unsigned n = 0; n < blocks_; ++n) {
+      const auto i = 3 * n;
+      keys[n] = ((A >> i) & 7) | (((B >> i) & 15) << 3) | (((C >> i) & 31) << 7);
+    }
+    return keys;
+  }
+  Function finish(unsigned s, const std::array<unsigned, 5>& keys, unsigned D) const {
     unsigned zero = 0, one = 0;
-    for(unsigned i = 0; i < 3 * blocks_; i += 3) {
-      const auto key = ((A >> i) & 7) | (((B >> i) & 15) << 3) |
-                       (((C >> i) & 31) << 7) | (((D >> i) & 15) << 12);
-      const auto outputs = lookup_[key];
+    for(unsigned n = 0; n < blocks_; ++n) {
+      const auto i = 3 * n;
+      const auto outputs = lookup_[keys[n] | (((D >> i) & 15) << 12)];
       zero |= (outputs & 7U) << i;
       one |= (outputs >> 4) << i;
     }
@@ -98,6 +129,10 @@ private:
       return {invalid, 0};
     return {static_cast<Row>(((zero >> 1) & active_[s]) << paired_),
             static_cast<Row>((((zero ^ one) >> 1) & active_[s]) << paired_)};
+  }
+
+  Function compose(unsigned s, Row a, Row b, Row c, Row d) const {
+    return finish(s, history(s, a, b, c), expanded_[1 - s][d] >> s);
   }
 };
 

@@ -16,6 +16,8 @@ template <unsigned Words, bool Diagonal> class LatticeCycle {
   using Ring = std::array<Set, LatticeOrder::max_period>;
   using Relation = std::conditional_t<Diagonal, DiagonalRow, Table<Words>>;
   static constexpr int span = Diagonal ? 2 : 1;
+  // Up to 8 encoded bits the shared-lower-row test pays for itself.
+  static constexpr unsigned joint_words = 4;
 
   const LatticeOrder& order_;
   const int p_;
@@ -126,7 +128,7 @@ template <unsigned Words, bool Diagonal> class LatticeCycle {
       const auto f = table_(1 - s, b, c, d, x);
       if(r >= p_) {
         const auto ys = outputs(f, blank);
-        if constexpr(Words == 1) {
+        if constexpr(Words <= joint_words) {
           const int y = r - p_;
           const int target = y + order_.jump[order_.next[slot]] - p_;
           if(!blank && target < 0)
@@ -144,6 +146,116 @@ template <unsigned Words, bool Diagonal> class LatticeCycle {
         return (ys & domain) == domain;
       });
       return ys;
+    }
+  }
+
+  // Support both ends of a diagonal link. A pair needs a test only if it
+  // can add a value to keep or to reached, so once X and Y both have a
+  // witness their own pair is skipped. The result equals testing every
+  // pair with successors().
+  void support(const Row* t, int s, int j, int slot, std::size_t free, const Set& xs, const Set& ys,
+               Set& keep, Set& reached) const requires (Diagonal) {
+    const int r = j + order_.jump[slot];
+    const bool blank = static_cast<unsigned>(j + p_) >= free;
+    const bool last = static_cast<unsigned>(j + 2 * p_) >= free;
+    const Row b = t[j - 3 * p_], c = t[j - 2 * p_], d = t[j - p_];
+    auto minus = [](Set a, const Set& rhs) {
+      for(unsigned i = 0; i < Words; ++i)
+        a.bits[i] &= ~rhs.bits[i];
+      return a;
+    };
+    if(r >= 2 * p_) {
+      const auto f = table_.bind(s, t[j - 4 * p_], b, c);
+      const auto g = f(d);
+      xs.each([&](Row x) {
+        const auto good = image(g(x)) & ys;
+        if(!good.empty()) {
+          keep.set(x);
+          reached |= good;
+        }
+        return false;
+      });
+      return;
+    }
+    const auto first = table_.bind(1 - s, b, c, d);
+    if(r < p_) {
+      xs.each([&](Row x) {
+        Set us = inverse(first(x), 1 - s, t[r - p_]);
+        if(blank)
+          us &= Set{{1}};
+        if(us.empty())
+          return false;
+        const auto second = table_.bind(s, c, d, x);
+        const auto want = minus(ys, reached);
+        Set good{};
+        us.each([&](Row u) {
+          good |= outputs(second(u), last) & ys;
+          return !good.empty() && (good & want) == want;
+        });
+        if(!good.empty()) {
+          keep.set(x);
+          reached |= good;
+        }
+        return false;
+      });
+      return;
+    }
+    const int y = r - p_;
+    const int target = y + order_.jump[order_.next[slot]] - p_;
+    const bool joint = Words <= joint_words && !blank && target < 0;
+    if(!joint) {
+      xs.each([&](Row x) {
+        const auto good = outputs(first(x), blank) & ys;
+        if(!good.empty()) {
+          keep.set(x);
+          reached |= good;
+        }
+        return false;
+      });
+      return;
+    }
+    if constexpr(Words <= joint_words) {
+      // See joint_outputs. The Z set belongs to Y alone.
+      const auto below = table_.bind(s, t[y - 3 * p_], t[y - 2 * p_], t[y - p_]);
+      const bool end = static_cast<unsigned>(y + p_) >= free;
+      std::array<Set, 64 * Words> zs;
+      Set known{};
+      xs.each([&](Row x) {
+        const auto f = first(x);
+        const auto candidates = outputs(f, false) & ys;
+        if(candidates.empty())
+          return false;
+        const auto second = table_.bind(s, c, d, x);
+        std::array<Set, 64 * Words> images;
+        Set evaluated{};
+        auto test = [&](Row value) {
+          if(!known.contains(value)) {
+            known.set(value);
+            zs[value] = inverse(below(value), s, t[target]);
+            if(end)
+              zs[value] &= Set{{1}};
+          }
+          const auto& allowed = zs[value];
+          return !allowed.empty() && inverse(f, 1 - s, value).each([&](Row u) {
+            if(!evaluated.contains(u)) {
+              evaluated.set(u);
+              images[u] = outputs(second(u), last);
+            }
+            return !(allowed & images[u]).empty();
+          });
+        };
+        bool hit = false;
+        minus(candidates, reached).each([&](Row value) {
+          if(test(value)) {
+            hit = true;
+            reached.set(value);
+          }
+          return false;
+        });
+        if(hit || (candidates & reached).each(test))
+          keep.set(x);
+        return false;
+      });
     }
   }
 
@@ -190,7 +302,20 @@ template <unsigned Words, bool Diagonal> class LatticeCycle {
         });
       };
       if constexpr(Diagonal) {
+#if defined(RLIFE_SUPPORT_CHECK)
         forward();
+        Set keep2{}, reached2{};
+        support(t, s, j, slot, free, xs, ys, keep2, reached2);
+        if(keep != keep2 || reached != reached2)
+          std::abort();
+#else
+        // Through five bits every transfer is a single table lookup and
+        // testing all pairs is faster.
+        if(order_.bits <= 5)
+          forward();
+        else
+          support(t, s, j, slot, free, xs, ys, keep, reached);
+#endif
       } else {
         // The deterministic orthogonal link can also be traversed
         // in reverse. Both ghosts represent the same output. Look up

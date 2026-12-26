@@ -216,7 +216,9 @@ inline void Solver::write_config(CheckpointWriter& output, const Options& option
   output.string(options.rule);
   output.string(options.geometry);
   output.string(options.start);
-  output.u8(static_cast<std::uint8_t>(options.left_edge));
+  // The high bit marks --gutter. Upstream rlife rejects such a file
+  // instead of resuming it as an ordinary odd search.
+  output.u8(static_cast<std::uint8_t>(options.left_edge) | (options.gutter ? 0x80U : 0U));
   output.u8(static_cast<std::uint8_t>(options.right_edge));
   output.boolean(options.bcaf);
   output.boolean(options.detect_ends);
@@ -250,7 +252,9 @@ inline Options Solver::read_config(CheckpointReader& input, std::uint32_t checkp
   options.rule = input.string();
   options.geometry = input.string();
   options.start = input.string();
-  const auto left_edge = input.u8();
+  const auto stored_edge = input.u8();
+  options.gutter = stored_edge & 0x80U;
+  const std::uint8_t left_edge = stored_edge & 0x7fU;
   const auto right_edge = input.u8();
   if(left_edge > static_cast<std::uint8_t>(EdgeMode::GlideOdd) || right_edge > static_cast<std::uint8_t>(EdgeMode::GlideOdd)) {
     throw std::runtime_error("invalid edge mode in checkpoint");
@@ -327,6 +331,7 @@ inline void Solver::merge_checkpoint_config(const Options& saved) {
   merge_immutable(command_line, saved, "start", &Options::start);
   merge_immutable(command_line, saved, "left_edge", &Options::left_edge);
   merge_immutable(command_line, saved, "right_edge", &Options::right_edge);
+  merge_immutable(command_line, saved, "gutter", &Options::gutter);
   merge_immutable(command_line, saved, "bcaf", &Options::bcaf);
 
   merge_mutable(command_line, saved, "detect_ends", &Options::detect_ends);
@@ -814,6 +819,10 @@ inline void Solver::write_status(std::string_view reason, int exit_status) const
 
 inline int Solver::finish(int status, std::string_view reason) {
   const bool completed_search = reason == "completion" || reason == "exhausted" || reason == "bounded";
+  if(options_.trial_seconds && !completed_search) {
+    trial_abandoned_ = true;
+    return status;
+  }
   // A witness may have been found by a speculative join, beyond the
   // stored frontier. Only unfinished adaptive work is resumable.
   if(completed_search && options_.return_plan != ReturnPlan::Fixed)
@@ -826,7 +835,10 @@ inline int Solver::finish(int status, std::string_view reason) {
 
 inline int Solver::finish_interrupted() {
   if(use_row_cycle_) {
-    std::cout << "row search interrupted, " << row_jobs_.size() << " pending jobs\n";
+    if(options_.save_mode == SaveMode::None)
+      std::cout << "row search interrupted, exiting without checkpoint\n";
+    else
+      std::cout << "row search interrupted, " << row_jobs_.size() << " pending jobs\n";
     return finish(130, "interrupted");
   }
   if(options_.partition_constraint.has_value()) {

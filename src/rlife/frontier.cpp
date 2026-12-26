@@ -330,6 +330,8 @@ template <class Row> struct Round {
   }
 
   bool pause() {
+    if(record.poll)
+      record.poll();
     if(stopped.load(std::memory_order_relaxed))
       return true;
     if(!checkpoint_interrupt_requested() && (!options.max_rss_bytes || getMaxRSS() < options.max_rss_bytes))
@@ -838,7 +840,7 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
   else if(f.pairs == FrontierOptions::scaled_pairs ||
           (f.pairs == FrontierOptions::automatic && order.p == 8 && order.k == 3 && bits >= 9 && bits <= 10))
     join = LowerJoin::Scaled;
-  ProjectedCycle<Words> cycle(order, rule, options.left_edge, bits, options.return_by != 0, join);
+  ProjectedCycle<Words> cycle(order, rule, rows_edge(options), bits, options.return_by != 0, join);
   std::vector<Worker<Row>> work(workers);
   std::deque<Expansion<Words>> tasks;
   for(auto& w : work)

@@ -35,6 +35,38 @@ def run(*args, code=0, interrupt=None, delay=0):
                 proc.kill()
 
 
+def deepest_output():
+    # The c/3 search sets a depth record beyond the eventual solution.
+    # Even a throttled writer must replace that prefix with the verified RLE.
+    deepest = Path("deepest.rle")
+    for engine, args in [
+        ("rows", ["--rule", "B24567/S568", "--symmetry", "odd", "c3-w9"]),
+        ("frontier", ["--rule", "B37/S24678", "--symmetry", "odd", "--return-by", "82", "2c9-w7"]),
+        ("rows", ["--symmetry", "gse", "--return-by", "24", "c4d-w8hd"]),
+        ("rows", ["--slices-first", "10", "--return-by", "24", "c4d-f2b", "@bg(6)"]),
+    ]:
+        deepest.write_text("previous record\n")
+        run(binary, "llsss", f"--adaptive-returns={engine}", "--threads", "1",
+            "--deepest-output", deepest, "--deepest-every", "3600",
+            "--partial-output", "solution.rle", "--status-output", "solution.json", *args)
+        status = read("solution.json")
+        assert status["reason"] == "completion", status
+        if "c3-w9" in args:
+            assert status["deepest_prefix"] > status["height"], status
+        if "--slices-first" in args:
+            assert status["return_engine"] == "slices", status
+        assert deepest.read_bytes().startswith(b"#C llsss completion ")
+        assert deepest.read_bytes() == Path("solution.rle").read_bytes()
+        assert not Path("deepest.rle.tmp").exists()
+
+    run(binary, "llsss", "--adaptive-returns=rows", "--rule", "B3/S23", "--symmetry", "odd",
+        "--threads", "1", "--deepest-output", deepest, "--deepest-every", "3600",
+        "--status-output", "prefix.json", "c8-w5")
+    status = read("prefix.json")
+    assert status["reason"] == "exhausted", status
+    assert deepest.read_text().startswith(f"#C llsss deepest prefix flattened_depth={status['deepest_prefix']} ")
+
+
 def rows():
     # Exercise the timer, then a user pause, then recursive disk splits.
     # One byte forces a split before any new choices, down to one job.
@@ -134,6 +166,7 @@ def slices():
 if os.name == "posix":
     with tempfile.TemporaryDirectory() as work:
         os.chdir(work)
+        deepest_output()
         rows()
         lattice()
         slices()

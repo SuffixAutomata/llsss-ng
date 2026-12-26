@@ -106,6 +106,17 @@ public:
     return (left & right) != 0;
   }
 
+  // One column of join() or of possible(), for a caller that walks the
+  // columns itself. Rows are fixed by the triples of M and X, then of
+  // A and B with the output bit, or by the output bit alone.
+  const Two* column(unsigned m, unsigned j) const { return both_.data() + 1024 * ((m >> j) & 7); }
+  static unsigned pull(const Two& row, unsigned right) {
+    return row[right & 15] | row[16 + ((right >> 4) & 15)] |
+           row[32 + ((right >> 8) & 15)] | row[48 + (right >> 12)];
+  }
+  using One = std::array<unsigned char, 16>;
+  const One* single(unsigned m, unsigned j) const { return left_.data() + 16 * ((m >> j) & 7); }
+
   // The high two bits are given by the right group. The final bit
   // is common to the left group. Return the subset of its two values
   // compatible with each assignment of the other Gap-1 bits.

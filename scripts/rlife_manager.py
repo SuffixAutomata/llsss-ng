@@ -784,6 +784,11 @@ class Manager:
             command.extend(config["solver_args"])
         else:
             command.extend(["--load", branch["checkpoint"]])
+            # Not stored in checkpoints. A resumed solver only replaces
+            # the file with a deeper prefix.
+            for flag, value in zip(config["solver_args"], config["solver_args"][1:]):
+                if flag in ("--deepest-output", "--deepest-every"):
+                    command.extend([flag, value])
             if config.get("frontier_until"):
                 command.extend(["--frontier-until", config["frontier_until"]])
             halt = config.get("halt_w_position")

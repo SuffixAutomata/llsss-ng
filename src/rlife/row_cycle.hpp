@@ -13,6 +13,10 @@
 #include <unordered_map>
 #include <vector>
 
+#if defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+
 namespace rlife::llsss::rows {
 
 // Internally order the subtiles so that translating a physical cell by
@@ -56,7 +60,14 @@ using WideRow = std::uint32_t;
 template <unsigned Words>
 using ProjectedRow = std::conditional_t<(Words > 512), WideRow, Row>;
 
+// Rows-engine-only left edge for --gutter: an odd strip whose axis column
+// is always dead. Bit 0 of a row is the first cell beside the axis. Never
+// stored or passed outside the rows engine (options keep EdgeMode::Odd).
+inline constexpr EdgeMode gutter_edge = static_cast<EdgeMode>(0x80);
+
 inline unsigned left_padding(EdgeMode mode) {
+  if(mode == gutter_edge)
+    return 1;
   switch(mode) {
     case EdgeMode::Background: return 2;
     case EdgeMode::Even: return 1;
@@ -166,13 +177,22 @@ inline unsigned ending_class(const Order& order, int j, int slot, std::size_t re
 // neighborhoods overlap in two input columns. The inverse is an
 // intersection of two lifted masks. For the output projection, condition
 // both halves on the SAME two bits of c, then union the four products.
-template <unsigned Words> class Projection;
+// Neon selects the NEON kernels at 13-15 bits (--no-neon picks false).
+template <unsigned Words, bool Neon = true> class Projection;
 template <unsigned Words> class Table {
-  template <unsigned> friend class Projection;
+  template <unsigned, bool> friend class Projection;
 
 public:
   using Set = Mask<Words>;
   static constexpr unsigned max_bits = 12;
+  // At 11 and 12 bits a mask spans 32 or 64 words, but its two segments
+  // still fit in a word each. The operations in Factored below work on
+  // segments and touch only the words that can matter.
+#if defined(__aarch64__) && defined(__ARM_NEON)
+  static constexpr bool factored = Words >= 32 && Words <= 64;
+#else
+  static constexpr bool factored = false;
+#endif
 
 private:
   static constexpr bool single = Words == 1;
@@ -205,18 +225,28 @@ private:
           neighbor = (x >> 1) & 1U;
         if(edge == EdgeMode::Even)
           neighbor = x & 1U;
+        // Gutter: the neighbor is the dead axis, and beyond it lies the
+        // mirror image of bit 0. Checking position -1 below keeps the
+        // axis dead under the doubled, symmetric neighbourhood.
+        if(edge == gutter_edge)
+          return (x << 2) | (x & 1U);
         return (x << 2) | (neighbor << 1);
       };
       // A glide stores its companion's edge neighbor in bit zero.
       // It is an input only. The phase-pair constraint supplies the
       // corresponding bit on every output row.
-      const int first = right ? 0 : edge == EdgeMode::Background ? -1 :
+      const int first = right ? 0 : (edge == EdgeMode::Background || edge == gutter_edge) ? -1 :
                                    (edge == EdgeMode::GlideOdd || edge == EdgeMode::GlideEven);
       const int stop = static_cast<int>(width) + (right || single);
       for(unsigned a = 0; a < m; ++a) {
         for(unsigned b = 0; b < m; ++b) {
           const auto ab = a * m + b;
           for(unsigned c = 0; c < m; ++c) {
+#if defined(RLIFE_ODD_DEAD_AXIS)
+            // Test oracle for --gutter: odd edge with every axis cell dead.
+            if(!right && edge == EdgeMode::Odd && ((a | b | c) & 1U))
+              continue;
+#endif
             unsigned y = 0;
             for(int j = first; j < stop; ++j) {
               auto read = [&](unsigned r) { return (expand(r) >> (j + 1)) & 7U; };
@@ -230,6 +260,10 @@ private:
             }
             if(y == invalid)
               continue;
+#if defined(RLIFE_ODD_DEAD_AXIS)
+            if(!right && edge == EdgeMode::Odd && (y & 1U))
+              continue;
+#endif
             const auto overlap = single ? 0 : right ? c & 3U : c >> (width - 1);
             image[ab * m + c] = y;
             // A six-center half can read seven bits of the last
@@ -357,6 +391,26 @@ private:
   };
   std::array<Transfer, 1 + ending_classes> outputs_;
 
+  // A row splits into 2^upper lanes of 2^lower low outputs. As the input
+  // c it splits into 2^(upper+1) halves: the half index is the right
+  // segment's view of c, and its low two bits also reach the left one.
+  static constexpr unsigned half_bits = single ? 1 : 1U << (lower - 1);
+  using Lane [[gnu::may_alias]] = std::conditional_t<lower == 6, std::uint64_t, std::uint32_t>;
+  using Half [[gnu::may_alias]] = std::conditional_t<lower == 6, std::uint32_t, std::uint16_t>;
+  static constexpr unsigned lanes = 1U << upper, halves = 2 * lanes;
+  static const Lane* as_lanes(const Set& s) { return reinterpret_cast<const Lane*>(&s.bits[0]); }
+  static Lane* as_lanes(Set& s) { return reinterpret_cast<Lane*>(&s.bits[0]); }
+  static const Half* as_halves(const Set& s) { return reinterpret_cast<const Half*>(&s.bits[0]); }
+  static Half* as_halves(Set& s) { return reinterpret_cast<Half*>(&s.bits[0]); }
+  std::vector<Word> right_inverse_, right_extra_;
+  std::vector<std::uint8_t> low_image_; // left_.image as bytes, 255 if invalid
+
+  void build_factored() {
+    low_image_.resize(left_.image.size());
+    for(std::size_t i = 0; i < low_image_.size(); ++i)
+      low_image_[i] = left_.image[i] == invalid ? 255 : static_cast<std::uint8_t>(left_.image[i]);
+  }
+
   [[nodiscard]] unsigned low(unsigned a, unsigned b) const {
     constexpr unsigned mask = (2U << lower) - 1;
     return ((a & mask) << (lower + 1)) | (b & mask);
@@ -419,6 +473,10 @@ private:
         high_.push_back(mask);
       }
     }
+    if constexpr(factored) {
+      right_inverse_ = std::move(right_.inverse);
+      right_extra_ = std::move(right_.extra);
+    }
     right_.inverse = {};
     right_.extra = {};
   }
@@ -462,6 +520,8 @@ private:
       if(!expand)
         return;
       expand_inverses();
+      if constexpr(factored)
+        build_factored();
     }
     auto& base = outputs_[0];
     lift(base, left_.output, right_.output);
@@ -526,6 +586,125 @@ public:
         result.bits[i + 1] &= second;
       }
       return result;
+    }
+  }
+
+  // set |= out(a,b)
+  void add_out(unsigned a, unsigned b, Set& set) const requires (factored) {
+    const auto& l = left_.output[low(a, b)];
+    const auto& r = right_.output[high(a, b)];
+    auto* to = as_lanes(set);
+    for(unsigned s = 0; s < 4; ++s)
+      if(const auto value = static_cast<Lane>(l[s]))
+        for(auto x = r[s]; x; x &= x - 1)
+          to[std::countr_zero(x)] |= value;
+  }
+
+  // A set still to be covered, with the union of its lanes and a bit for
+  // each nonempty lane. Both may be supersets after covering some values.
+  struct Wanted {
+    Set rest;
+    Word low = 0, high = 0;
+    explicit Wanted(const Set& set) : rest(set) { summarize(); }
+    void summarize() {
+      low = high = 0;
+      const auto* in = as_lanes(rest);
+      for(unsigned i = 0; i < lanes; ++i) {
+        low |= in[i];
+        high |= Word{in[i] != 0} << i;
+      }
+    }
+  };
+  // Remove out(a,b) from the wanted set.
+  void cover(unsigned a, unsigned b, Wanted& set) const requires (factored) {
+    const auto& l = left_.output[low(a, b)];
+    const auto& r = right_.output[high(a, b)];
+    auto* in = as_lanes(set.rest);
+    for(unsigned s = 0; s < 4; ++s)
+      if(const auto value = static_cast<Lane>(l[s] & set.low))
+        for(auto x = r[s] & set.high; x; x &= x - 1)
+          in[std::countr_zero(x)] &= ~value;
+  }
+
+  // Does out(a,b) meet set?
+  bool out_meets(unsigned a, unsigned b, const Set& set) const requires (factored) {
+    const auto& l = left_.output[low(a, b)];
+    const auto& r = right_.output[high(a, b)];
+    const auto* in = as_lanes(set);
+    for(unsigned s = 0; s < 4; ++s)
+      for(auto x = r[s]; x; x &= x - 1)
+        if(in[std::countr_zero(x)] & l[s])
+          return true;
+    return false;
+  }
+
+  // Visit c in within with F(a,b,c) = y in increasing order. A true
+  // return from visit ends the enumeration.
+  template <class Visit> bool each_inverse(unsigned a, unsigned b, unsigned y, const Set& within, Visit visit) const
+      requires (factored) {
+    const auto left = (low(a, b) << lower) | (y & ((1U << lower) - 1));
+    const Word words[] = {left_.inverse[left], lower == 6 ? left_.extra[left] : 0};
+    if(!(words[0] | words[1]))
+      return false;
+    const auto right = (high(a, b) << upper) | (y >> lower);
+    const auto* in = as_halves(within);
+    for(unsigned i = 0; i < (upper == 6 ? 2U : 1U); ++i)
+      for(auto x = i ? right_extra_[right] : right_inverse_[right]; x; x &= x - 1) {
+        const unsigned h = 64 * i + std::countr_zero(x), at = (h & 3) * half_bits;
+        for(unsigned bits = static_cast<Half>(words[at / 64] >> (at % 64)) & in[h]; bits; bits &= bits - 1)
+          if(visit(h * half_bits + std::countr_zero(bits)))
+            return true;
+      }
+    return false;
+  }
+
+  // The set of c with F(a,b,c) in target.
+  Set preimage(unsigned a, unsigned b, const Set& target) const requires (factored) {
+    Set out;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    const auto* map = low_image_.data() + (low(a, b) << (lower + 1));
+    const auto* top = right_.image.data() + (high(a, b) << (upper + 1));
+    const auto* in = as_lanes(target);
+    auto* to = as_halves(out);
+    const uint8x16_t bit = {1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128};
+    // An invalid entry 255 selects byte 31, which the lookup reads as 0.
+    auto test = [&](const std::uint8_t* index, uint8x16_t set) {
+      const auto i = vld1q_u8(index);
+      return vandq_u8(vtstq_u8(vqtbl1q_u8(set, vshrq_n_u8(i, 3)), vqtbl1q_u8(bit, vandq_u8(i, vdupq_n_u8(7)))), bit);
+    };
+    // Unpredictable branches cost more here than the lookups they save.
+    for(unsigned h = 0; h < halves; ++h) {
+      const Word values = top[h] == invalid ? 0 : in[top[h]];
+      const auto set = vreinterpretq_u8_u64(vdupq_n_u64(values));
+      const auto* index = map + (h & 3) * half_bits;
+      auto sum = test(index, set);
+      if constexpr(lower == 6)
+        sum = vpaddq_u8(sum, test(index + 16, set));
+      else
+        sum = vpaddq_u8(sum, sum);
+      sum = vpaddq_u8(sum, sum);
+      sum = vpaddq_u8(sum, sum);
+      to[h] = static_cast<Half>(vgetq_lane_u32(vreinterpretq_u32_u8(sum), 0));
+    }
+#endif
+    return out;
+  }
+
+  // to |= the set of F(a,b,c) for c in from.
+  void add_image(unsigned a, unsigned b, const Set& from, Set& to) const requires (factored) {
+    const auto* map = low_image_.data() + (low(a, b) << (lower + 1));
+    const auto* top = right_.image.data() + (high(a, b) << (upper + 1));
+    const auto* in = as_halves(from);
+    auto* out = as_lanes(to);
+    for(unsigned h = 0; h < halves; ++h) {
+      if(!in[h] || top[h] == invalid)
+        continue;
+      const auto* index = map + (h & 3) * half_bits;
+      Lane sum = 0;
+      for(unsigned x = in[h]; x; x &= x - 1)
+        if(const auto y = index[std::countr_zero(x)]; y != 255)
+          sum |= Lane{1} << y;
+      out[top[h]] |= sum;
     }
   }
 

@@ -4,6 +4,7 @@
 #include "wide_middle.hpp"
 
 #include <span>
+#include <vector>
 
 #if defined(__AVX2__) || defined(__BMI2__)
 #include <immintrin.h>
@@ -14,29 +15,39 @@
 
 namespace rlife::llsss::rows {
 
-// At 13 to 15 bits split off up to three output cells between the
+// At 13 to 16 bits split off up to four output cells between the
 // outer groups. Each group then has exactly six output cells. A and B
-// supply 3 to 5 known inputs each. The U and Y overlap assignments on
+// supply 3 to 6 known inputs each. The U and Y overlap assignments on
 // the two cuts are coupled by the middle equation.
-template <unsigned Gap> class Middle {
-  static_assert(Gap >= 1 && Gap <= 3);
+#if defined(RLIFE_NEON_CHECK)
+inline thread_local std::uint64_t neon_checks = 0;
+#endif
+template <unsigned Gap, bool Neon = true> class Middle {
+  static_assert(Gap >= 1 && Gap <= 4);
   static constexpr unsigned w = 1U << Gap, n = 4 * w;
-  // Each end has 16 choices of (Y pair, U pair). With three
-  // outputs the pairs leave one interior Y bit between them. Keep
-  // the two values separate so both equations use the same bit.
-  static constexpr unsigned planes = Gap == 3 ? 2 : 1;
+  // Each end has 16 choices of (Y pair, U pair). With three or four
+  // outputs the pairs leave interior Y bits between them. Keep their
+  // values separate so both equations use the same bits.
+  static constexpr unsigned planes = Gap > 2 ? 1U << (Gap - 2) : 1;
   using Block = std::array<Word, Gap == 1 ? 1 : 4>;
-  std::array<std::uint8_t, n * n * n> image_{};
-  std::array<std::uint32_t, n * n * w> inverse_{};
-  std::array<std::array<std::uint8_t, 16>, n * n * w> left_{};
-  std::array<std::array<Word, planes>, n * n * w> reverse_{};
-  alignas(32) std::array<std::array<Block, planes>, n * n> forward_{};
+  // The four-cell tables total 4.25 MiB. A replay can have multiple
+  // projections alive at once, so keep the tables off the caller's stack.
+  std::vector<std::uint8_t> image_;
+  std::vector<std::conditional_t<(n > 32), Word, std::uint32_t>> inverse_;
+  std::vector<std::array<std::uint8_t, 16>> left_;
+  std::vector<std::array<Word, planes>> reverse_;
+  std::vector<std::array<Block, planes>> forward_;
   std::array<Word, Gap == 1 ? 256 : 16> spread_{};
 
 public:
   // ab packs the two groups of Gap+2 inputs. The low Gap bits of
   // abz hold the requested output at the middle cells.
   void build(const RuleTable& rule) {
+    image_.resize(n * n * n);
+    inverse_.resize(n * n * w);
+    left_.resize(n * n * w);
+    reverse_.resize(n * n * w);
+    forward_.resize(n * n);
     for(unsigned mask = 0; mask < spread_.size(); ++mask) {
       // Spread the test on the right pair over all assignments of the
       // other bits. For a one-cell gap each pair shares the center
@@ -66,7 +77,7 @@ public:
         image_[ab * n + c] = y;
         const auto key = w * ab + y;
         const unsigned lo = c & 3, hi = c >> Gap;
-        inverse_[key] |= 1U << c;
+        inverse_[key] |= Word{1} << c;
         for(unsigned d = 1; d < 16; ++d)
           if(d & (1U << hi))
             left_[key][d] |= 1U << lo;
@@ -84,12 +95,12 @@ public:
           // A 16-bit lane names all possible left pairs. Consecutive
           // lanes select the right pair of Y, consecutive words the
           // right pair of U. The second equation ignores U entirely.
-          const auto inner = Gap == 3 ? (c >> 2) & 1U : 0;
+          const auto inner = (c >> 2) & (planes - 1);
           reverse_[key][inner] |= Word{0x1111} << (16 * hi + lo);
           // The first equation fixes all but the two outer Y bits.
           // The low bit can vary within a lane, the high bit selects
           // between lanes two apart. Union over any interior U bit.
-          const auto middle = Gap == 3 ? (y >> 1) & 1U : 0;
+          const auto middle = (y >> 1) & (planes - 1);
           const auto shift = 16 * (y >> (Gap - 1)) + 4 * lo + 2 * (y & 1U);
           forward_[ab][middle][hi] |= Word{0x300000003} << shift;
         }
@@ -103,11 +114,24 @@ public:
   unsigned inverse(unsigned abz, unsigned right) const { return (inverse_[abz] >> (w * right)) & ((1U << w) - 1); }
   unsigned possible(unsigned abz, unsigned right_set) const { return left_[abz][right_set]; }
 
+  // The forward images of several M,X merged by union. Joining with the
+  // union is necessary for some X to pass and exact for a single X.
+  using Image = std::array<Block, planes>;
+  void gather(Image& image, unsigned mx) const {
+    for(unsigned j = 0; j < planes; ++j)
+      for(unsigned d = 0; d < image[j].size(); ++d)
+        image[j][d] |= forward_[mx][j][d];
+  }
+
   bool join(unsigned mx, unsigned abz, unsigned left, unsigned right) const {
+    return join(forward_[mx], abz, left, right);
+  }
+
+  bool join(const Image& forward, unsigned abz, unsigned left, unsigned right) const {
     if constexpr(Gap == 1) {
       const Word mask = left * 0x0001000100010001ULL;
       const auto match = spread_[right & 255] | (spread_[right >> 8] << 32);
-      return (mask & match & reverse_[abz][0] & forward_[mx][0][0]) != 0;
+      return (mask & match & reverse_[abz][0] & forward[0][0]) != 0;
     } else {
 #if defined(__AVX2__)
       const auto bits = _mm256_setr_epi16(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048,
@@ -117,17 +141,49 @@ public:
       const auto allowed = _mm256_andnot_si256(absent, _mm256_set1_epi16(left));
       auto valid = _mm256_setzero_si256();
       for(unsigned j = 0; j < planes; ++j) {
-        const auto f = _mm256_load_si256(reinterpret_cast<const __m256i*>(forward_[mx][j].data()));
+        const auto f = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(forward[j].data()));
         const auto r = _mm256_set1_epi64x(reverse_[abz][j]);
         valid = _mm256_or_si256(valid, _mm256_and_si256(f, r));
       }
       return !_mm256_testz_si256(valid, allowed);
 #else
+#if defined(__ARM_NEON)
+      if constexpr(Neon) {
+      // Same lane layout as the AVX2 path: 16-bit lane i is enabled
+      // when bit i of right is set, and then holds the left mask.
+      const uint16x8_t low_bits = {1, 2, 4, 8, 16, 32, 64, 128};
+      const uint16x8_t high_bits = {256, 512, 1024, 2048, 4096, 8192, 16384, 32768};
+      const auto r = vdupq_n_u16(static_cast<std::uint16_t>(right));
+      const auto l = vdupq_n_u16(static_cast<std::uint16_t>(left));
+      const auto allowed0 = vandq_u16(vtstq_u16(r, low_bits), l);
+      const auto allowed1 = vandq_u16(vtstq_u16(r, high_bits), l);
+      auto valid0 = vdupq_n_u16(0), valid1 = vdupq_n_u16(0);
+      for(unsigned j = 0; j < planes; ++j) {
+        const auto* f = forward[j].data();
+        const auto rv = vreinterpretq_u16_u64(vdupq_n_u64(reverse_[abz][j]));
+        valid0 = vorrq_u16(valid0, vandq_u16(vreinterpretq_u16_u64(vld1q_u64(f)), rv));
+        valid1 = vorrq_u16(valid1, vandq_u16(vreinterpretq_u16_u64(vld1q_u64(f + 2)), rv));
+      }
+      const bool result = vmaxvq_u16(vorrq_u16(vandq_u16(valid0, allowed0), vandq_u16(valid1, allowed1))) != 0;
+#if defined(RLIFE_NEON_CHECK)
+      Word check = 0;
+      for(unsigned j = 0; j < planes; ++j) {
+        Word match = 0;
+        for(unsigned d = 0; d < 4; ++d)
+          match |= spread_[(right >> (4 * d)) & 15] & forward[j][d];
+        check |= match & reverse_[abz][j];
+      }
+      if(result != ((check & (left * 0x0001000100010001ULL)) != 0))
+        std::abort();
+#endif
+      return result;
+      }
+#endif
       Word valid = 0;
       for(unsigned j = 0; j < planes; ++j) {
         Word match = 0;
         for(unsigned d = 0; d < 4; ++d)
-          match |= spread_[(right >> (4 * d)) & 15] & forward_[mx][j][d];
+          match |= spread_[(right >> (4 * d)) & 15] & forward[j][d];
         valid |= match & reverse_[abz][j];
       }
       return (valid & (left * 0x0001000100010001ULL)) != 0;
@@ -150,7 +206,7 @@ private:
 // communicate through exactly two bits of U and two bits of Y. For each
 // of their 16 joint assignments, the outer cells can be solved separately.
 // The same split also permits a direct enumeration of Y for fixed Z.
-template <unsigned Words> class Projection {
+template <unsigned Words, bool Neon> class Projection {
   using Row = ProjectedRow<Words>;
   static constexpr unsigned gap = Words > 64 ? std::countr_zero(Words) - 6 : 0;
   using Base = Table<(Words >> gap)>;
@@ -236,8 +292,19 @@ template <unsigned Words> class Projection {
     }
   };
   struct Empty {};
-  using Center = std::conditional_t<(gap > 3), WideMiddle<gap>, Middle<gap>>;
+  // Tables cover the middle up to 16 bits. From there on large domains
+  // are also swept a column at a time.
+  static constexpr bool tabled = gap <= 4;
+  using Center = std::conditional_t<!tabled, WideMiddle<gap>, Middle<gap, Neon>>;
   [[no_unique_address]] std::conditional_t<gap != 0, Center, Empty> middle_;
+  using Columns = WideMiddle<(gap > 3 ? gap : 4)>;
+  [[no_unique_address]] std::conditional_t<gap == 4, Columns, Empty> extra_columns_;
+  const Columns& columns() const requires (gap > 3) {
+    if constexpr(gap == 4)
+      return extra_columns_;
+    else
+      return middle_;
+  }
   Base base_;
   struct Transfers {
     Index left, right;
@@ -271,9 +338,10 @@ template <unsigned Words> class Projection {
     return (right_key(a, b) << upper) | (z >> (lower + gap));
   }
 
+  // An emit returning bool ends the enumeration once it returns true.
   template <class Filter, class Emit>
   void inverse_if(Row a, Row b, Row z, Filter keep, Emit emit,
-                  const HighMask& permit = {~Word{0}, ~Word{0}}) const {
+                  const HighMask& permit = {~Word{0}, ~Word{0}}, Word reach = ~Word{0}) const {
     // A word can hold all 2^lower low outputs. Keep the two inverse
     // masks selected by the least significant bit of the high part.
     // For each high part with a matching right segment, its boundary
@@ -288,15 +356,26 @@ template <unsigned Words> class Projection {
       low[1] = base_.left_.extra[index];
     else
       low[1] = (first >> (1U << lower)) & all;
+    low[0] &= reach;
+    low[1] &= reach;
     if(!(low[0] | low[1]))
       return;
+    constexpr bool stops = std::is_same_v<std::invoke_result_t<Emit&, Row>, bool>;
     auto append = [&](unsigned high, unsigned allowed) {
       auto mask = low[high & 1] & select[allowed];
       if(!mask)
-        return;
+        return false;
       mask &= keep(high);
-      for(; mask; mask &= mask - 1)
-        emit(static_cast<Row>((high << lower) | std::countr_zero(mask)));
+      for(; mask; mask &= mask - 1) {
+        const auto row = static_cast<Row>((high << lower) | std::countr_zero(mask));
+        if constexpr(stops) {
+          if(emit(row))
+            return true;
+        } else {
+          emit(row);
+        }
+      }
+      return false;
     };
     const auto key = right_key(a, b, z);
     for(unsigned i = 0; i < (upper == 6 ? 2 : 1); ++i) {
@@ -305,21 +384,23 @@ template <unsigned Words> class Projection {
         // Group the two assignments sharing the same high part.
         for(auto pairs = (bits | (bits >> 1)) & 0x5555555555555555ULL; pairs; pairs &= pairs - 1) {
           const unsigned start = std::countr_zero(pairs);
-          append(32 * i + start / 2, (bits >> start) & 3);
+          if(append(32 * i + start / 2, (bits >> start) & 3))
+            return;
         }
       } else {
         // v includes the right overlap. The middle equation determines
         // which assignments of the remaining bits can precede it.
         for(auto r = bits; r; r &= r - 1) {
           const unsigned v = std::countr_zero(r) + 64 * i;
-          if constexpr(gap > 3) {
+          if constexpr(!tabled) {
             middle_.each(middle_key(a, b, z), v & 3, [&](unsigned j, unsigned allowed) {
               append((v << (gap - 1)) | j, allowed);
             });
           } else {
             const auto choices = middle_.inverse(middle_key(a, b, z), v & 3);
             for(unsigned j = 0; j < (1U << (gap - 1)); ++j)
-              append((v << (gap - 1)) | j, (choices >> (2 * j)) & 3);
+              if(append((v << (gap - 1)) | j, (choices >> (2 * j)) & 3))
+                return;
           }
         }
       }
@@ -331,6 +412,8 @@ public:
       : base_(rule, edge, bits - gap, false, false) {
     if constexpr(gap)
       middle_.build(rule);
+    if constexpr(gap == 4)
+      extra_columns_.build(rule);
     links_[0].left.build_inverse(base_.left_, lower, false);
     links_[0].right.build_inverse(base_.right_, upper, true);
     links_[0].build(base_.left_.output, base_.right_.output);
@@ -376,14 +459,14 @@ public:
   std::vector<Word> image_union(Row m, std::span<const Row> xs, unsigned end = 0) const
       requires (gap > 3) {
     const auto& links = links_[end];
-    std::vector<typename Center::Strip> rows(2*Words);
+    std::vector<typename Columns::Strip> rows(2*Words);
     for(auto x : xs) {
       auto& set = rows[x >> 5];
       const auto& left = links.joint[base_.low(m, x)];
       for(unsigned u = 0; u < 4; ++u)
         set[u] |= left[1U << u];
     }
-    middle_.sweep(m, rows);
+    columns().sweep(m, rows);
     std::vector<Word> image(Words);
     const auto right = links.right.support.data() + (right_key(m, 0) << 6);
     // Fold the last seven X bits into a contiguous block first. Doing
@@ -442,6 +525,168 @@ public:
     return true;
   }
 
+  // Append each target in dest that some X in xs reaches through both
+  // links, as in through(). After the columns down to some position only
+  // the bits of X and of the target above it matter. Walk both sorted
+  // lists by shared high bits, keeping the ranges of X still possible.
+  // One test then settles every pair below two prefixes.
+  class PrefixJoin {
+    struct Range { std::uint32_t begin, end; unsigned state; };
+    const Projection& table;
+    const Index &left, &right;
+    const Row m, a, b;
+    const Row* xs;
+    std::vector<Row>& out;
+    const bool filter;
+    const unsigned ab, mm;
+    // One list per column. A list is at most as long as xs.
+    std::array<std::vector<Range>, gap + 1>& ranges;
+
+    static unsigned overlaps(const std::array<Choices, 4>& f, const Choices& g) {
+#if defined(__aarch64__) && defined(__ARM_NEON)
+      const uint32x4_t weight = {1, 2, 4, 8};
+      const auto v = vld1q_u32(g.data());
+      auto acc = vandq_u32(vtstq_u32(vld1q_u32(f[0].data()), v), weight);
+      acc = vorrq_u32(acc, vandq_u32(vtstq_u32(vld1q_u32(f[1].data()), v), vshlq_n_u32(weight, 4)));
+      acc = vorrq_u32(acc, vandq_u32(vtstq_u32(vld1q_u32(f[2].data()), v), vshlq_n_u32(weight, 8)));
+      acc = vorrq_u32(acc, vandq_u32(vtstq_u32(vld1q_u32(f[3].data()), v), vshlq_n_u32(weight, 12)));
+      return vaddvq_u32(acc);
+#else
+      unsigned mask = 0;
+      for(unsigned d = 0; d < 4; ++d)
+        for(unsigned q = 0; q < 4; ++q)
+          mask |= ((f[d][q] & g[q]) != 0) << (4 * d + q);
+      return mask;
+#endif
+    }
+    unsigned step(unsigned j, unsigned triple, unsigned bit, unsigned state) const {
+      return Columns::pull(table.columns().column(mm, j)[128 * triple + goal(j, bit)], state);
+    }
+    // The triples of A and B at this column and the requested output.
+    unsigned goal(unsigned j, unsigned bit) const {
+      return 2 * ((((ab >> (gap + 2 + j)) & 7) << 3) | ((ab >> j) & 7)) + bit;
+    }
+    // The columns of the lowest group. State already fixes the rest.
+    bool finish(Row x, Row z, unsigned state) const {
+      return state & overlaps(left.forward[table.base_.low(m, x)], table.links_[0].left.reverse[table.left_key(a, b, z)]);
+    }
+    // The ranges for column j split further by one bit of X.
+    template <class Visit> bool split(const Range& r, unsigned j, Visit visit) const {
+      const unsigned at = lower - 1 + j;
+      for(auto begin = r.begin; begin != r.end;) {
+        auto end = r.end;
+        const auto same = [&](std::uint32_t i) { return !(((xs[i] ^ xs[begin]) >> at) & 1); };
+        if(!same(end - 1)) {
+          auto lo = begin, hi = end - 1;
+          while(hi - lo > 1) {
+            const auto mid = lo + (hi - lo) / 2;
+            (same(mid) ? lo : hi) = mid;
+          }
+          end = hi;
+        }
+        if(visit(Range{begin, end, r.state}))
+          return true;
+        begin = end;
+      }
+      return false;
+    }
+    // For a single target stop at the first witness.
+    bool any(Range r, unsigned j, Row z) const {
+      if(!j) {
+        for(auto i = r.begin; i != r.end; ++i)
+          if(finish(xs[i], z, r.state))
+            return true;
+        return false;
+      }
+      --j;
+      return split(r, j, [&](Range next) {
+        next.state = step(j, (xs[next.begin] >> (lower - 1 + j)) & 7, (z >> (lower + j)) & 1, r.state);
+        return next.state && any(next, j, z);
+      });
+    }
+    void walk(unsigned j, const Row* begin, const Row* end, unsigned allowed) {
+      const auto& list = ranges[j];
+      if(end - begin == 1 || !j) {
+        for(; begin != end; ++begin) {
+          const Row z = *begin;
+          if(filter && !table.direct(a, b, z))
+            continue;
+          for(const auto& r : list)
+            if(any(r, j, z)) {
+              out.push_back(z);
+              break;
+            }
+        }
+        return;
+      }
+      --j;
+      const unsigned at = lower + j;
+      const auto* middle = std::partition_point(begin, end, [&](Row z) { return !((z >> at) & 1); });
+      for(unsigned bit = 0; bit < 2; ++bit) {
+        const auto *from = bit ? middle : begin, *to = bit ? end : middle;
+        if(from == to)
+          continue;
+        const auto pass = filter ? table.columns().single(ab >> (gap + 2), j)[2 * ((ab >> j) & 7) + bit][allowed] : 15U;
+        if(!pass)
+          continue;
+        auto& next = ranges[j];
+        next.clear();
+        for(const auto& r : list)
+          split(r, j, [&](Range part) {
+            part.state = step(j, (xs[part.begin] >> (lower - 1 + j)) & 7, bit, r.state);
+            if(part.state)
+              next.push_back(part);
+            return false;
+          });
+        if(!next.empty())
+          walk(j, from, to, pass);
+      }
+    }
+
+  public:
+    PrefixJoin(const Projection& table, Row m, std::span<const Row> xs, Row a, Row b,
+               std::vector<Row>& out, unsigned end, bool filter, std::array<std::vector<Range>, gap + 1>& ranges)
+        : table(table), left(table.links_[end].left), right(table.links_[end].right), m(m), a(a), b(b),
+          xs(xs.data()), out(out), filter(filter), ab(middle_key(a, b)), mm(center(m)), ranges(ranges) {}
+    static auto& storage() {
+      static thread_local std::array<std::vector<Range>, gap + 1> store;
+      return store;
+    }
+    void run(std::size_t count, std::span<const Row> targets) {
+      constexpr unsigned top = lower + gap;
+      auto& list = ranges[gap];
+      const auto *z = targets.data(), *last = z + targets.size();
+      while(z != last) {
+        const auto high = *z >> top;
+        auto* stop = z + 1;
+        while(stop != last && *stop >> top == high)
+          ++stop;
+        const auto allowed = filter ? unsigned{table.links_[0].right.support[table.right_key(a, b, *z)]} : 15U;
+        if(allowed) {
+          list.clear();
+          for(std::size_t i = 0; i < count;) {
+            const auto prefix = xs[i] >> (top - 1);
+            auto k = i + 1;
+            while(k < count && xs[k] >> (top - 1) == prefix)
+              ++k;
+            const auto state = overlaps(right.forward[table.right_key(m, xs[i])],
+                                        table.links_[0].right.reverse[table.right_key(a, b, *z)]);
+            if(state)
+              list.push_back({static_cast<std::uint32_t>(i), static_cast<std::uint32_t>(k), state});
+            i = k;
+          }
+          if(!list.empty())
+            walk(gap, z, stop, allowed);
+        }
+        z = stop;
+      }
+    }
+  };
+  void through_all(Row m, std::span<const Row> xs, Row a, Row b, std::span<const Row> dest,
+                   std::vector<Row>& out, unsigned end, bool filter) const requires (gap > 3) {
+    PrefixJoin(*this, m, xs, a, b, out, end, filter, PrefixJoin::storage()).run(xs.size(), dest);
+  }
+
   // Is there a U producing the requested Y?
   bool direct(Row m, Row x, Row y, unsigned end = 0) const {
     const auto l = links_[end].left.support[left_key(m, x, y)];
@@ -461,7 +706,7 @@ public:
     const auto& u = links_[0].left.reverse[left_key(a, b, z)];
     const auto& v = links_[0].right.reverse[right_key(a, b, z)];
 #if defined(__aarch64__) && defined(__ARM_NEON)
-    if constexpr(!gap) {
+    if constexpr(!gap && Neon) {
       // Each nonzero test is one choice of the two shared V bits.
       // Intersect both halves before reducing over U or V.
       if constexpr(sizeof(Lane) == 4) {
@@ -528,6 +773,48 @@ public:
       absent = _mm256_and_si256(absent, blocked(2));
     return _mm256_movemask_epi8(absent) != -1;
 #else
+#if defined(__ARM_NEON)
+    // 13 bits and up (middle cells). Narrower rows returned above.
+    if constexpr(gap && Neon) {
+    // Bit 4d+q is set when forward[d][q] & reverse[q] is nonzero,
+    // exactly as in the portable code below.
+    auto overlaps = [](const std::array<Choices, 4>& forward, const Choices& reverse) -> unsigned {
+      if constexpr(sizeof(Lane) == 4) {
+        const auto rv = vld1q_u32(reverse.data());
+        const uint32x4_t weight = {1, 2, 4, 8};
+        auto acc = vandq_u32(vtstq_u32(vld1q_u32(forward[0].data()), rv), weight);
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(vld1q_u32(forward[1].data()), rv), vshlq_n_u32(weight, 4)));
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(vld1q_u32(forward[2].data()), rv), vshlq_n_u32(weight, 8)));
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(vld1q_u32(forward[3].data()), rv), vshlq_n_u32(weight, 12)));
+        return vaddvq_u32(acc);
+      } else {
+        const auto rv = vld1_u16(reverse.data());
+        const auto both = vcombine_u16(rv, rv);
+        const uint16x8_t weight = {1, 2, 4, 8, 16, 32, 64, 128};
+        const auto a = vandq_u16(vtstq_u16(vcombine_u16(vld1_u16(forward[0].data()), vld1_u16(forward[1].data())), both), weight);
+        const auto b = vandq_u16(vtstq_u16(vcombine_u16(vld1_u16(forward[2].data()), vld1_u16(forward[3].data())), both), weight);
+        return vaddvq_u16(a) | (static_cast<unsigned>(vaddvq_u16(b)) << 8);
+      }
+    };
+    const auto right = overlaps(r, v);
+#if defined(RLIFE_NEON_CHECK)
+    auto scalar = [](const auto& forward, const auto& reverse) {
+      unsigned mask = 0;
+      for(unsigned d = 0; d < 4; ++d)
+        for(unsigned q = 0; q < 4; ++q)
+          mask |= ((forward[d][q] & reverse[q]) != 0) << (4 * d + q);
+      return mask;
+    };
+    if(right != scalar(r, v) || overlaps(l, u) != scalar(l, u))
+      std::abort();
+    ++neon_checks;
+#endif
+    if(!right)
+      return false;
+    const auto left = overlaps(l, u);
+    return middle_.join(middle_key(m, x), middle_key(a, b, z), left, right);
+    }
+#endif
     auto overlaps = [](const auto& forward, const auto& reverse) {
       unsigned mask = 0;
       for(unsigned d = 0; d < 4; ++d)
@@ -541,6 +828,154 @@ public:
     return left & right;
 #endif
   }
+
+  // Everything any X in a list can produce, projected separately to the
+  // low outputs and to the right segment. Siblings share their source
+  // list, so a parent computes this once.
+  struct Reach {
+    Word low;
+    HighMask permit;
+  };
+  Reach reach(Row m, std::span<const Row> xs, unsigned end) const {
+    Reach out{};
+    for(auto x : xs) {
+      out.low |= links_[end].joint[base_.low(m, x)][15];
+      const auto& mask = links_[end].right.allowed[right_key(m, x)];
+      out.permit[0] |= mask[0];
+      out.permit[1] |= mask[1];
+    }
+    return out;
+  }
+
+  // Append each Z in dest passing through() with the UNION of the masks of
+  // all X. This is necessary for some X to work and exact for a single X.
+  // Most targets of a changed link fail here, at the cost of one test.
+#if defined(__aarch64__) && defined(__ARM_NEON)
+  static constexpr bool batched = Neon && tabled;
+#else
+  static constexpr bool batched = false;
+#endif
+  void candidates(Row m, std::span<const Row> xs, Row a, Row b, std::span<const Row> dest,
+                  std::vector<Row>& out, unsigned end) const requires (batched) {
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    using Vector = std::conditional_t<sizeof(Lane) == 4, uint32x4_t, uint16x4_t>;
+    Vector l[4]{}, r[4]{};
+    for(auto x : xs) {
+      const auto& f = links_[end].left.forward[base_.low(m, x)];
+      const auto& g = links_[end].right.forward[right_key(m, x)];
+      for(int i = 0; i < 4; ++i) {
+        l[i] |= std::bit_cast<Vector>(f[i]);
+        r[i] |= std::bit_cast<Vector>(g[i]);
+      }
+    }
+    const auto* us = links_[0].left.reverse.data() + left_key(a, b, 0);
+    const auto* vs = links_[0].right.reverse.data() + right_key(a, b, 0);
+    constexpr unsigned low = (1U << lower) - 1;
+    if constexpr(!gap) {
+      for(auto z : dest) {
+        const auto u = std::bit_cast<Vector>(us[z & low]), v = std::bit_cast<Vector>(vs[z >> lower]);
+        if constexpr(sizeof(Lane) == 4) {
+          auto hits = vandq_u32(vtstq_u32(l[0], u), vtstq_u32(r[0], v));
+          for(int i = 1; i < 4; ++i)
+            hits = vorrq_u32(hits, vandq_u32(vtstq_u32(l[i], u), vtstq_u32(r[i], v)));
+          if(vmaxvq_u32(hits))
+            out.push_back(z);
+        } else {
+          auto hits = vand_u16(vtst_u16(l[0], u), vtst_u16(r[0], v));
+          for(int i = 1; i < 4; ++i)
+            hits = vorr_u16(hits, vand_u16(vtst_u16(l[i], u), vtst_u16(r[i], v)));
+          if(vmaxv_u16(hits))
+            out.push_back(z);
+        }
+      }
+    } else {
+      static_assert(sizeof(Lane) == 4);
+      const uint32x4_t weight = {1, 2, 4, 8};
+      auto overlaps = [&](const Vector* f, Vector g) -> unsigned {
+        auto acc = vandq_u32(vtstq_u32(f[0], g), weight);
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(f[1], g), vshlq_n_u32(weight, 4)));
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(f[2], g), vshlq_n_u32(weight, 8)));
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(f[3], g), vshlq_n_u32(weight, 12)));
+        return vaddvq_u32(acc);
+      };
+      typename Center::Image image{};
+      bool gathered = false;
+      // The lists are sorted. Runs of Z share their right segment.
+      unsigned high = ~0U, right = 0;
+      const auto middle = middle_key(a, b, 0);
+      for(auto z : dest) {
+        if(const unsigned next = z >> (lower + gap); next != high) {
+          high = next;
+          right = overlaps(r, std::bit_cast<Vector>(vs[high]));
+        }
+        if(!right)
+          continue;
+        const auto left = overlaps(l, std::bit_cast<Vector>(us[z & low]));
+        if(!left)
+          continue;
+        if(!gathered) {
+          gathered = true;
+          for(auto x : xs)
+            middle_.gather(image, middle_key(m, x));
+        }
+        if(middle_.join(image, middle | ((z >> lower) & ((1U << gap) - 1)), left, right))
+          out.push_back(z);
+      }
+    }
+#endif
+  }
+
+  // The merged masks of a source list, to test single targets later.
+#if defined(__aarch64__) && defined(__ARM_NEON)
+  struct Sources {
+    using Vector = std::conditional_t<sizeof(Lane) == 4, uint32x4_t, uint16x4_t>;
+    Vector l[4], r[4];
+    std::conditional_t<gap != 0, typename Middle<gap ? (tabled ? gap : 4) : 1>::Image, Empty> image;
+  };
+  Sources sources(Row m, std::span<const Row> xs) const requires (batched) {
+    using Vector = typename Sources::Vector;
+    Sources out{};
+    for(auto x : xs) {
+      const auto& f = links_[0].left.forward[base_.low(m, x)];
+      const auto& g = links_[0].right.forward[right_key(m, x)];
+      for(int i = 0; i < 4; ++i) {
+        out.l[i] |= std::bit_cast<Vector>(f[i]);
+        out.r[i] |= std::bit_cast<Vector>(g[i]);
+      }
+      if constexpr(gap)
+        middle_.gather(out.image, middle_key(m, x));
+    }
+    return out;
+  }
+  // through() for the union of the sources. Exact for a single source.
+  bool meets(const Sources& s, Row a, Row b, Row z) const requires (batched) {
+    using Vector = typename Sources::Vector;
+    const auto u = std::bit_cast<Vector>(links_[0].left.reverse[left_key(a, b, z)]);
+    const auto v = std::bit_cast<Vector>(links_[0].right.reverse[right_key(a, b, z)]);
+    if constexpr(gap) {
+      const uint32x4_t weight = {1, 2, 4, 8};
+      auto overlaps = [&](const Vector* f, Vector g) -> unsigned {
+        auto acc = vandq_u32(vtstq_u32(f[0], g), weight);
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(f[1], g), vshlq_n_u32(weight, 4)));
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(f[2], g), vshlq_n_u32(weight, 8)));
+        acc = vorrq_u32(acc, vandq_u32(vtstq_u32(f[3], g), vshlq_n_u32(weight, 12)));
+        return vaddvq_u32(acc);
+      };
+      const auto right = overlaps(s.r, v);
+      return right && middle_.join(s.image, middle_key(a, b, z), overlaps(s.l, u), right);
+    } else if constexpr(sizeof(Lane) == 4) {
+      auto hits = vandq_u32(vtstq_u32(s.l[0], u), vtstq_u32(s.r[0], v));
+      for(int i = 1; i < 4; ++i)
+        hits = vorrq_u32(hits, vandq_u32(vtstq_u32(s.l[i], u), vtstq_u32(s.r[i], v)));
+      return vmaxvq_u32(hits) != 0;
+    } else {
+      auto hits = vand_u16(vtst_u16(s.l[0], u), vtst_u16(s.r[0], v));
+      for(int i = 1; i < 4; ++i)
+        hits = vorr_u16(hits, vand_u16(vtst_u16(s.l[i], u), vtst_u16(s.r[i], v)));
+      return vmaxv_u16(hits) != 0;
+    }
+  }
+#endif
 
   // Three consecutive links with two hidden outputs. The six shared
   // bits at the split belong to U, V and W, two bits per row.
@@ -635,7 +1070,7 @@ public:
   // then collect every matching left output before emitting a row.
   template <class Emit>
   void materialize(Row m, std::span<const Row> xs, Row a, Row b, Row z, Emit emit, unsigned end = 0,
-                   std::vector<Word>* image_cache = nullptr) const {
+                   std::vector<Word>* image_cache = nullptr, const Reach* shared = nullptr) const {
     if constexpr(gap > 3) {
       if(image_cache && !image_cache->empty()) {
         inverse_if(a, b, z, [&](unsigned high) { return (*image_cache)[high]; }, emit);
@@ -654,14 +1089,16 @@ public:
       const auto& low = links.joint[base_.low(m, x)];
       const auto pair = right_key(m, x), middle = middle_key(m, x);
       inverse_if(a, b, z, [&](unsigned high) { return low[support(pair, middle, high)]; },
-                 emit, links.right.allowed[pair]);
+                 emit, links.right.allowed[pair], low[15]);
       return;
     }
     // With middle cells, a single right input can lead to several
     // middle assignments. Skip it if no source X can produce it.
     // The test below still requires both sides to use the same X.
     HighMask permit{~Word{0}, ~Word{0}};
-    if constexpr(gap) {
+    if(shared) {
+      permit = shared->permit;
+    } else if constexpr(gap) {
       permit = {};
       for(auto x : xs) {
         const auto& mask = links.right.allowed[right_key(m, x)];
@@ -691,14 +1128,15 @@ public:
       for(auto x : xs)
         ok |= links.joint[base_.low(m, x)][support(right_key(m, x), middle_key(m, x), high)];
       return ok;
-    }, emit, permit);
+    }, emit, permit, shared ? shared->low : ~Word{0});
   }
 };
 
 // One-word domains also allow the projected algorithm to be checked
 // on tiny problems whose complete physical boards can be enumerated.
-template <> class Projection<1> : public Table<1> {
+template <bool Neon> class Projection<1, Neon> : public Table<1> {
 public:
+  static constexpr bool batched = false;
   using Table<1>::Table;
 
   template <class Emit>

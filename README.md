@@ -20,6 +20,21 @@ Only a block marked `#C llsss completion` is a verified ship. Add
 `--partials none` to keep just the completion. Resuming a checkpoint
 starts a fresh depth record.
 
+Use `--deepest-output best.rle` to keep one file with all phases of the
+deepest prefix. Rows and frontier refresh it at most once per minute
+by default and flush the last record at a safe stop. This suppresses
+per-record partials unless you add `--partials record`. On success every
+engine replaces the file immediately with the verified completion, even
+when a previous partial was deeper. Repeat the option on direct resume.
+The manager repeats it automatically.
+
+For rule scans, `--slices-first 2` gives slices a two-second trial before
+starting rows from scratch if the search is unresolved. The trial can run
+up to four times as long when the frontier shrinks. Its soft memory cap
+is 2 GiB or half your specified cap, whichever is smaller. The trial
+writes no prefixes or checkpoints. Use this with `--adaptive-returns`
+or `--adaptive-returns=rows`. Resume and gutter searches skip the trial.
+
 ## Long searches
 
 Use the same parameters with the manager for automatic checkpoints and
@@ -70,11 +85,12 @@ particular queue depth and resume later, use `--frontier-until H`.
 This leaves longer continuations open. Probes can still find a ship
 past H. Omit the option on resume to continue.
 
-Supported searches have orthogonal speed `0 < 2K < P <= 9`,
-asymmetric, odd or even symmetry and 1–20 free bits per row. That gives
-maximum physical widths of 20 asymmetric, 39 odd or 40 even. Large row
-domains can still make a search expensive. Select `=frontier` explicitly
-for these limits. At 2c/6, 2c/8 and 3c/9 one W tile contains two, two
+Frontier supports orthogonal speed `0 < 2K < P <= 9` and 1–20 free bits
+per row. Depth-first rows also support this range. Automatic selection
+uses rows for open searches in this range at periods 7–9. Maximum
+physical widths are 20 asymmetric, 39 odd, 40 even or 41 gutter. Large
+row domains can still make a search expensive.
+At 2c/6, 2c/8 and 3c/9 one W tile contains two, two
 and three rows respectively. The queue depth counts individual rows.
 Here is a small period-9 test that returns at W = 82.
 
@@ -102,9 +118,14 @@ rounding up to the next pair of diagonals.
 |---|---|---|
 | `asymmetric` (no symmetry required) | any positive | any positive |
 | `odd` (mirror through cells) | odd | odd |
+| `gutter` (odd mirror with a permanently dead axis) | odd, at least 3 | unsupported |
 | `even` (mirror between cells) | even | unsupported |
 | `gso` (odd glide) | odd | odd |
 | `gse` (even glide) | even | even |
+
+Gutter requires adaptive rows or frontier and saves one free bit compared
+with odd symmetry at the same physical width. For example, `3c8-w31`
+with `--symmetry gutter` uses 15 free bits.
 
 Glides require even P and even K, except diagonal `gse`, which requires
 even P and odd K.
@@ -130,9 +151,10 @@ an odd mirror-symmetric c/4 ship also satisfies 2c/8 odd glide.
 ## Search options
 
 Add flags before `"$search"` for a direct `./rlife llsss` run.
-With checkpointing off (the adaptive default), **Ctrl+C** exits immediately
-and skips the final status file. Use `--save pause` to save at the next
-safe point before exiting.
+With checkpointing off (the adaptive default), **Ctrl+C** normally exits
+immediately and skips the final status file. Rows and frontier with
+`--deepest-output` wait for a safe point to write the prefix. Use
+`--save pause` to save resumable work too.
 
 | Flag | Effect |
 |---|---|
@@ -142,5 +164,7 @@ safe point before exiting.
 | `--checkpoint-seconds 180` | Also refresh `saves/save_latest` periodically. Use `--savedir DIR` to separate runs. |
 | `--partials record` | Emit new depth records (default for rows). Use `--partials none` for completions only. |
 | `--partial-output records.rle` | Write partials and completions here. Specifying the path clears the file at startup. |
+| `--deepest-output best.rle` | Keep the deepest row prefix and replace it with the solution on success. |
+| `--deepest-every 60` | Set the minimum seconds between prefix updates. |
 | `--status-output result.json` | Save the final outcome and search statistics. |
 | `--phase-timings` | Print timings and work counts. |

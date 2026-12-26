@@ -145,6 +145,13 @@ struct Options {
   PartialMode partial_mode = PartialMode::Final;
   int partial_every = 1;
   std::string partial_output;
+  // Row engines publish prefixes. Every engine publishes a verified solution.
+  std::string deepest_output;
+  bool gutter = false; // odd left edge with a dead axis column (orthogonal rows, frontier)
+  double deepest_every = 60;
+  // Try slices for this many seconds before the rows engine. The attempt
+  // itself is a separate search with trial_seconds set.
+  double slices_first = 0, trial_seconds = 0;
   std::string stats_output;
   bool verbose = false;
   bool phase_timings = false;
@@ -385,8 +392,8 @@ Alternatively supply <geometry> <start> with a padded logical width.
   <start>                    @bg(W), @bg:W, an RLE file, or an ASCII grid
 
   --rule RULE                isotropic B/S or Hensel rule (default S23/B3)
-  --symmetry MODE            asymmetric, odd, even, gso, or gse; left only
-  --left-edge MODE           bg, odd, even, gso, or gse
+  --symmetry MODE            asymmetric, odd, even, gso, gse, or gutter; left only
+  --left-edge MODE           bg, odd, even, gso, gse, or gutter (= odd --gutter)
   --right-edge MODE          bg, odd, even, gso, or gse
   --bg-agar zero             zero background is the supported agar
   --filters bcaf             BCAF zero-background witness filter
@@ -401,6 +408,15 @@ Alternatively supply <geometry> <start> with a padded logical width.
   --partials MODE            record (row search default), none, final, default or every:N
                              record emits a partial at each new deepest row prefix
   --partial-output FILE      write RLE partials/completions to FILE
+  --no-neon                  rows engine: use the portable 10-15 bit kernels
+  --gutter                   rows/frontier: with odd symmetry, keep the axis column dead
+  --deepest-output FILE      write the solution to FILE on success. Rows and frontier
+                             also update FILE with the deepest prefix during search
+                             and default to --partials none
+  --deepest-every SEC        minimum seconds between --deepest-output rewrites (default 60)
+  --slices-first SEC         with --adaptive-returns or =rows: search with slices for SEC
+                             seconds (up to 4 SEC while the frontier shrinks) and at most
+                             2 GiB, then start over with rows if that settled nothing
   --dump-slice-stats FILE    append per-height succinct-slice statistics
   --status-output FILE       atomically write a machine-readable run result
   --phase-progress           print individual sweep phases
@@ -489,21 +505,34 @@ inline Options parse_cli(int argc, char** argv) {
       options.rule = argument(current);
       options.explicitly_set.insert("rule");
     } else if(current == "--left-edge") {
-      explicit_left_edge = parse_edge(argument(current));
+      const auto edge = argument(current);
+      if(edge == "gutter") {
+        explicit_left_edge = EdgeMode::Odd;
+        options.gutter = true;
+        options.explicitly_set.insert("gutter");
+      } else {
+        explicit_left_edge = parse_edge(edge);
+        // Naming another edge must not match a saved gutter search.
+        options.explicitly_set.insert("gutter");
+      }
       options.explicitly_set.insert("left_edge");
     } else if(current == "--right-edge") {
       explicit_right_edge = parse_edge(argument(current));
       options.explicitly_set.insert("right_edge");
     } else if(current == "--symmetry") {
       const auto value = argument(current);
-      if(value == "asymmetric" || value == "asym") {
+      if(value == "gutter") {
+        symmetry_edge = EdgeMode::Odd;
+        options.gutter = true;
+      } else if(value == "asymmetric" || value == "asym") {
         symmetry_edge = EdgeMode::Background;
       } else if(value == "odd" || value == "even" || value == "gse" || value == "glide-even" || value == "glide_even" || value == "gso" ||
                 value == "glide-odd" || value == "glide_odd") {
         symmetry_edge = parse_edge(value);
       } else {
-        throw std::runtime_error("--symmetry must be asymmetric, odd, even, gso, or gse");
+        throw std::runtime_error("--symmetry must be asymmetric, odd, even, gso, gse, or gutter");
       }
+      options.explicitly_set.insert("gutter");
       options.explicitly_set.insert("left_edge");
       options.explicitly_set.insert("right_edge");
     } else if(current == "--bg-agar") {
@@ -606,6 +635,22 @@ inline Options parse_cli(int argc, char** argv) {
       } else {
         throw std::runtime_error("--partials supports record, none, final, default, or every:N");
       }
+    } else if(current == "--no-neon") {
+      rows::use_neon = false;
+    } else if(current == "--gutter") {
+      options.gutter = true;
+      options.explicitly_set.insert("gutter");
+    } else if(current == "--deepest-output") {
+      options.deepest_output = argument(current);
+      options.explicitly_set.insert("deepest_output");
+    } else if(current == "--deepest-every") {
+      options.deepest_every = std::stod(argument(current));
+      if(!(options.deepest_every >= 0))
+        throw std::runtime_error("--deepest-every must be a non-negative number of seconds");
+    } else if(current == "--slices-first") {
+      options.slices_first = std::stod(argument(current));
+      if(!(options.slices_first > 0))
+        throw std::runtime_error("--slices-first must be a positive number of seconds");
     } else if(current == "--partial-output") {
       options.partial_output = argument(current);
       options.explicitly_set.insert("partial_output");
@@ -722,6 +767,8 @@ inline Options parse_cli(int argc, char** argv) {
   }
   if(explicit_left_edge.has_value())
     options.left_edge = *explicit_left_edge;
+  else if(options.gutter && !symmetry_edge.has_value())
+    options.left_edge = EdgeMode::Odd;
   if(explicit_right_edge.has_value())
     options.right_edge = *explicit_right_edge;
   if(!positional.empty()) {
@@ -732,6 +779,8 @@ inline Options parse_cli(int argc, char** argv) {
   }
   if(options.checkpoint_seconds && options.loadfile.empty() && options.return_plan == ReturnPlan::Fixed)
     throw std::runtime_error("--checkpoint-seconds requires adaptive search");
+  if(options.gutter && options.loadfile.empty() && options.return_plan == ReturnPlan::Fixed)
+    throw std::runtime_error("--gutter needs --adaptive-returns (rows or frontier engine)");
   if(options.terminal_search()) {
     if(options.halt_height >= 0 || !options.loadfile.empty() || !options.halt_on_ends || !options.detect_ends ||
        (options.explicitly_set.contains("bcaf") && !options.bcaf) ||
@@ -830,7 +879,10 @@ public:
     }
     if(use_row_cycle_) {
       if(!loading && !options_.explicitly_set.contains("partials"))
-        options_.partial_mode = PartialMode::Record;
+        options_.partial_mode = options_.deepest_output.empty() ? PartialMode::Record : PartialMode::None;
+      // Stop at a safe point on Ctrl-C so the last record gets written.
+      if(!options_.deepest_output.empty())
+        configure_checkpoint_interrupt(true);
       geometry_acceptance_.prepare_initial_window(geometry_);
     } else {
       if(options_.partial_mode == PartialMode::Record)
@@ -853,6 +905,11 @@ public:
     if(!options_.status_output.empty() &&
        (paths_alias(options_.status_output, options_.partial_output) || paths_alias(options_.status_output, options_.stats_output))) {
       throw std::runtime_error("status output must differ from partial and slice-stats outputs");
+    }
+    if(!options_.deepest_output.empty()) {
+      for(const auto& other : {options_.loadfile, partition_specfile_.string(), options_.partial_output, options_.status_output, options_.stats_output})
+        if(paths_alias(options_.deepest_output, other) || paths_alias(options_.deepest_output + ".tmp", other))
+          throw std::runtime_error("--deepest-output and its temporary file must differ from every other file");
     }
     if(!options_.inspection_only && !options_.partial_output.empty()) {
       const auto mode = loading && !options_.explicitly_set.contains("partial_output") ? std::ios::app : std::ios::trunc;
@@ -890,13 +947,16 @@ public:
     }
   }
 
+  // The slices of --slices-first stopped without an answer.
+  [[nodiscard]] bool trial_abandoned() const { return trial_abandoned_; }
+
   int run() {
     if(!use_row_cycle_ && (options_.explicitly_set.contains("boundary_rows") || options_.boundary_rows > 1 ||
        options_.boundary_gap || options_.rolling_cover || options_.return_strip))
       initialize_boundary_search();
     std::cout << "rlife: geom=" << geometry_.source << " lattice=" << (geometry_.diagonal() ? "diagonal" : "orthogonal") << " p=" << geometry_.period
               << " k=" << geometry_.displacement << " subtiles=" << geometry_.subtile_count << " rule=" << options_.rule << " width=" << width_
-              << " left_edge=" << edge_name(options_.left_edge) << " right_edge=" << edge_name(options_.right_edge)
+              << " left_edge=" << (options_.gutter ? "gutter" : edge_name(options_.left_edge)) << " right_edge=" << edge_name(options_.right_edge)
               << " bcaf=" << (options_.bcaf ? "yes" : "no") << " halt_on_ends=" << (options_.halt_on_ends ? "yes" : "no")
               << " search_name=" << options_.search_name << '\n';
     if(options_.max_rss_bytes != 0)
@@ -938,7 +998,7 @@ public:
     }
     if(options_.return_by && height_ >= return_height_)
       return finish(0, "bounded");
-    if(memory_cap_reached_ && !options_.partition_constraint.has_value()) {
+    if(memory_cap_reached_ && !options_.partition_constraint.has_value() && !options_.trial_seconds) {
       std::cout << "soft memory cap reached at checkpointable row " << height_ << ": peak RSS " << integer_format(memory_cap_observed_)
                 << "iB >= " << integer_format(options_.max_rss_bytes) << "iB\n";
       emit_final_partial("memory");
@@ -961,6 +1021,8 @@ public:
         for(const auto& gate : pair_gates_)
           edges += gate.size();
         schedule_.observe(edges);
+        trial_peak_ = std::max(trial_peak_, edges);
+        trial_shrinking_ = edges * 10 < trial_peak_ * 7;
         if(!options_.return_by && probe_cut_ != no_cut && height_ < probe_cut_ &&
            height_ >= geometry_.long_window() && geometry_.complete_tile(height_) &&
            !options_.probe_returns && !options_.terminal_rows && options_.max_rss_bytes &&
@@ -1071,6 +1133,8 @@ public:
       if(checkpoint_interrupt_requested())
         return finish_interrupted();
       monitor_memory_cap();
+      if(memory_cap_reached_ && options_.trial_seconds)
+        return finish(0, "memory_cap");
       if(memory_cap_reached_) {
         std::cout << "soft memory cap reached after completed row " << height_ << ": peak RSS " << integer_format(memory_cap_observed_)
                   << "iB >= " << integer_format(options_.max_rss_bytes) << "iB\n";
@@ -3253,6 +3317,21 @@ private:
     return output.str();
   }
 
+  void write_deepest_output(const std::string& payload) const {
+    const auto temporary = options_.deepest_output + ".tmp";
+    std::ofstream file(temporary, std::ios::out | std::ios::trunc);
+    file << payload;
+    file.close();
+    if(!file) {
+      std::cerr << "rlife: cannot write " << temporary << '\n';
+      return;
+    }
+    std::error_code error;
+    std::filesystem::rename(temporary, options_.deepest_output, error);
+    if(error)
+      std::cerr << "rlife: cannot replace " << options_.deepest_output << ": " << error.message() << '\n';
+  }
+
   void emit_board(const Board& row_sequence, std::string_view kind, std::size_t depth = 0) {
     if(!depth)
       depth = height_;
@@ -3267,6 +3346,10 @@ private:
     rendered << "#C physical time phases 0.." << geometry_.period - 1 << " left-to-right; gap=16\n";
     rendered << "x = " << board.front().size() << ", y = " << board.size() << ", rule = " << options_.rule << '\n' << encode_rle(board);
     const auto payload = rendered.str();
+    // A verified ship supersedes even a deeper partial, regardless of
+    // the rewrite interval or the depth recorded before a resume.
+    if(kind == "completion" && !options_.deepest_output.empty())
+      write_deepest_output(payload);
 
     auto write_payload = [&](std::ostream& output) {
       output.write(payload.data(), static_cast<std::streamsize>(payload.size()));
@@ -3305,6 +3388,9 @@ private:
   }
 
   void monitor_memory_cap() noexcept {
+    if(options_.trial_seconds && !memory_cap_reached_ &&
+       std::chrono::duration<double>(Clock::now() - trial_started_).count() >= options_.trial_seconds * (trial_shrinking_ ? 4 : 1))
+      memory_cap_reached_ = true;
     if(memory_cap_reached_ || options_.max_rss_bytes == 0)
       return;
     const auto rss = getMaxRSS();
@@ -3461,6 +3547,9 @@ private:
   bool running_ = false;
   bool expanded_uniform_tail_ = false;
   bool memory_cap_reached_ = false;
+  const Clock::time_point trial_started_ = Clock::now();
+  std::uint64_t trial_peak_ = 0;
+  bool trial_shrinking_ = false, trial_abandoned_ = false;
   std::uint64_t memory_cap_observed_ = 0;
   std::optional<Board> cached_partial_;
   std::optional<Board> cached_completion_;

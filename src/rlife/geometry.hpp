@@ -26,6 +26,11 @@ enum class EdgeMode : std::uint8_t {
 
 enum class Side : std::uint8_t { Left, Right };
 
+namespace rows {
+// Set false by --no-neon. Read-only once a search starts.
+inline bool use_neon = true;
+} // namespace rows
+
 inline std::string_view edge_name(EdgeMode mode) {
   switch(mode) {
   case EdgeMode::Background:

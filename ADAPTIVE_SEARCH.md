@@ -66,7 +66,7 @@ fixed columns. Thus widths 14 odd, 15 even and 16 background each give
 represents the corresponding reflected pattern.
 
 For orthogonal motion the physical width across all phases is at most
-`2b−1` for an odd axis, `2b` for an even axis and `b` for background on
+`2b−1` for an odd axis, `2b+1` for a gutter, `2b` for an even axis and `b` for background on
 both sides, where `b` is the number of free bits. The last case admits
 symmetric patterns too. A smaller width fits by padding at the right.
 With `s = gcd(k,p)`, changing the spatial or temporal origin by one
@@ -76,8 +76,12 @@ coprime, so the first activity can be placed in the required tile.
 ## Checkpointing and partitioning
 
 Direct adaptive searches save only when requested. With saving off,
-Ctrl+C terminates the process immediately, even during a slice sweep.
-The solver skips final status output. `--save pause` writes
+Ctrl+C normally terminates the process immediately and skips final
+status output. With `--deepest-output FILE`, rows and frontier stop
+at a safe point to flush the latest prefix. A verified completion
+always replaces the prefix, regardless of depth or update interval.
+Repeat the flag on direct resume. The preliminary `--slices-first`
+trial runs without checkpoints. During the main search, `--save pause` writes
 unfinished work on interrupt or a soft memory stop. `--checkpoint-seconds N`
 also replaces a single snapshot periodically. A safe point may come later
 than N seconds. The solver writes a temporary file, checksums the contents
@@ -305,8 +309,9 @@ When more than 2p but at most 4p rows remain, use the distance to the blank end 
 of the three centers x, M and Q. In particular, Q is a full physical
 row below Z. Once at most two full blocks are free,
 fall back to the ordinary cycle with fixed zeros at and past the bound.
-Open c/7 and c/8 searches also use these pairs at ten free bits. At
-that width the solver constructs images as needed.
+Open c/7, c/8 and c/9 searches also use these pairs at ten free bits.
+On AArch64 with NEON the factored tables extend this to eleven and
+twelve bits. A resumed search keeps the stored domain format.
 
 For the larger row alphabets, if every two successive jumps sum to less
 than p, a wrapping link always follows a nonwrapping link. Eliminate its
@@ -317,19 +322,19 @@ input Y. For fixed X and Z the combined test is
 Only p−k lists of row values remain. Two adjacent groups of output cells
 share two input bits. Across the two equations this gives just 16 joint
 assignments of the two overlaps of U and Y. Intersect the possibilities
-for each assignment. At 13 to 15 free bits, one to three middle output
+for each assignment. At 13 to 16 free bits, one to four middle output
 cells connect two outer groups of six outputs each. With one middle
 cell the left and right overlaps share one bit of U and one of Y.
 One 64-bit word holds the 64 joint assignments to the six distinct
 bits.
 
-With two or three middle cells the overlaps are disjoint. Represent
+With two to four middle cells the overlaps are disjoint. Represent
 their compatibility by a 16 × 16 bit matrix. A bit in row r, column l
 stands for one right assignment r and one left assignment l. With
-three middle cells there is also one interior bit each of U and Y.
-The interior U occurs in the first equation only, so take the union
-over its two possible values. The interior Y occurs in **both**
-equations. Use a separate matrix for each value of this bit.
+three or four middle cells there are one or two interior bits each
+of U and Y. The interior U occurs in the first equation only, so take
+the union over all its values. The interior Y occurs in **both**
+equations. Use a separate matrix for each value of these bits.
 
 Precompute the first equation's matrix for M,X and the second
 equation's matrix for A,B,Z. The second ignores U, so its 64-bit
@@ -387,6 +392,14 @@ M if its list shrank. This avoids leaving later lists with support
 from a removed M. Large products, a skipped test or a discarded cache
 can cost extra trials but cannot remove a solution.
 
+The depth-first row solver explicitly selects `LowerJoin::Rows`.
+At 3c/8 it skips this test when the Z and M list sizes multiply to
+more than sixteen times the size of the next chronological domain.
+For other coprime speeds with `2k < p < 3k`, it delays the join until
+Z is fixed and tests at most eight M values and 64 (M,Y) pairs.
+The projected cycle defaults to `LowerJoin::Standard` for archived
+replays. Frontier selects its own policy.
+
 ### Changing the order while keeping a local boundary
 
 Consider one block of p rows starting at a multiple of p. At phase i
@@ -433,9 +446,10 @@ from 1+p−2k goes directly to the newly explicit variable. Its outgoing
 link goes through 1+p to 1+k. Next choose X[0], restoring the ordinary
 cut two rows farther along. All other equations are unchanged.
 
-The solver takes this option when X[1] has at most half as many values
-as X[0]. At 3c/8 it first gives priority to the shared lower row test
-when Z has at most 64 values. Keep the first period, comparisons at
+The solver considers a swap when X[1] has at most half as many values
+as X[0]. At 3c/8 depth-first rows keep chronological order to allow
+the shared lower row test. The Standard policy permits a swap when
+Z has more than 64 values. Keep the first period, comparisons at
 whole period boundaries,
 and the last four periods of a bounded search in chronological order.
 Never split a pair across a period or begin one when the next two rows
@@ -595,7 +609,7 @@ points behind the cut when the row is chosen. Every completion supplies
 all these supports. Giving distinct links independent existential
 witnesses can retain extra candidates, but cannot reject a completion.
 
-**Sharing the lower row.** For diagonals with up to six encoded bits,
+**Sharing the lower row.** For diagonals with up to eight encoded bits,
 strengthen the middle case of the table when U is free. If Y has
 offset `l = r−p`, the row Z just below Y has offset r. Their equations
 both use U.
@@ -676,7 +690,7 @@ by the solver's geometry and boundary rules before output.
 
 `--adaptive-returns=frontier` is an opt-in schedule for orthogonal
 searches with `0 < 2k < p <= 9`, a background right edge and 1–20 free
-bits per row. It accepts background, odd or even on the left. It uses the
+bits per row. It accepts background, odd, gutter or even on the left. It uses the
 [projected row cycle](#rolling-rows-with-a-local-cycle-of-constraints)
 and the same finite ending and independent completion check as the row
 engine. It needs a blank start. Use `--return-by W` to bound the search or
@@ -762,12 +776,15 @@ not create disk partitions.
 
 Period 9 adds c/9, 2c/9, 3c/9 and 4c/9. The number of free bits is the
 physical width for an asymmetric search, half the width rounded up
-for a mirror. A 16-bit all-live row has value 65,535. For 16–20 free
+for a mirror, less one for a gutter. A 16-bit all-live row has value 65,535. For 16–20 free
 bits both the working row and the invalid marker use 32 bits. Smaller
-problems keep their 16-bit rows. The legacy row engine retains its
-period-8 and 15-bit limits.
+problems keep their 16-bit rows. Depth-first projected rows support
+the same range. When saving or donating a contiguous job beyond the
+initial cut, they can omit lists longer than 1,024 values and rebuild
+them from the last 2p rows. They always retain the untried choices.
 
-The two end tables each cover six output columns. Between them the
+The two end tables each cover six output columns. At 16 bits the
+four-cell middle tables live on the heap. For wider rows the
 [middle transfer](src/rlife/wide_middle.hpp) consumes one column per
 step. It retains two overlapping bits of each unknown row. This gives
 four possible assignments for one equation and sixteen for two coupled
@@ -793,17 +810,16 @@ worker can keep a [support matrix](src/rlife/wide_support.hpp) per
 phase. For every target Y, bit i says whether parent value Xᵢ has
 support for that Y on the link. Intersect with the mask of surviving
 X indices and keep Y if the intersection is nonempty. The two-link
-case uses the same joint test as ordinary propagation. Only the
-needed 64-bit words of a matrix row are computed, and any word
-examined again is already exact.
+case uses the same joint test as ordinary propagation. A second bit
+per pair records whether it has been tested. Stop at the first witness.
 
 This cache includes the fixed rows, direct or projected link, ending
 class and both full lists in its key. It checks subset membership and
-falls back to ordinary propagation on a mismatch. Construction starts
-after repeated queries totaling at least one full product of domain
-sizes. Queries below 8,192 pairs, lists above 8,192 values and products
-above 12 × 2²⁰ pairs bypass it. This bounds the stored relation to
-about 1.5 MiB per phase per worker, plus row lists and allocation
+falls back to ordinary propagation on a mismatch. Above 8,192 parent
+pairs, construction waits for repeated queries totaling at least one
+full product of domain sizes. Queries below 512 pairs, lists above
+8,192 values and products above 12 × 2²⁰ pairs bypass it. A full
+12 × 2²⁰ relation uses 3 MiB per phase per worker, plus padding, row lists and allocation
 overhead. The cache belongs to a single search and is never required
 for a checkpoint or a negative result.
 

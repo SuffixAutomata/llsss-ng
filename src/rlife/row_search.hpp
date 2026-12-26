@@ -1,6 +1,8 @@
 #pragma once
 
+#include "deepest_prefix.hpp"
 #include "row_support.hpp"
+#include "wide_support.hpp"
 #include "solver.hpp"
 
 #include <atomic>
@@ -41,9 +43,21 @@ struct alignas(64) Counts {
   }
 };
 
-using RecordCallback = std::function<void(const Row*, std::size_t)>;
+inline EdgeMode rows_edge(const Options& options) {
+  return options.gutter ? gutter_edge : options.left_edge;
+}
 
-using FrontierRecord = std::function<void(const std::vector<WideRow>&)>;
+// found receives each new deepest prefix and is serialized. Workers call
+// the optional poll at their periodic stop checks, without a lock.
+template <class... Args> struct RecordHook {
+  std::function<void(Args...)> found;
+  std::function<void()> poll;
+  explicit operator bool() const { return static_cast<bool>(found); }
+  void operator()(Args... args) const { found(args...); }
+};
+using RecordCallback = RecordHook<const Row*, std::size_t>;
+using FrontierRecord = RecordHook<const std::vector<WideRow>&>;
+
 std::vector<WideRow> search_frontier(const Options& options, const Order& order, const RuleTable& rule, unsigned bits,
                                  std::size_t end, Counts& counts, std::vector<std::vector<Word>>& queue, FrontierProgress& progress,
                                  const std::function<void(const Counts&)>& checkpoint, const FrontierRecord& record);
@@ -149,6 +163,14 @@ public:
 // at the root of a donated subtree are disjoint from the donor's work.
 template <class Cycle, class Layout = Order> class Search {
   static constexpr bool classic = std::is_same_v<Layout, Order>;
+  // Above 15 bits rows need 32 bits and a choice can cost far more. Poll
+  // and share work more often, and leave long lists out of stored jobs.
+  static constexpr bool wide = Cycle::words > 512;
+  static constexpr std::uint64_t poll_every = wide ? 256 : 16384, report_every = wide ? 1U << 16 : 1U << 20;
+  static constexpr std::size_t stored_list = 1024;
+  using Row = ProjectedRow<Cycle::words>;
+  static constexpr Row invalid = std::numeric_limits<Row>::max();
+  using RecordCallback = RecordHook<const Row*, std::size_t>;
   struct NoSeeds {
     NoSeeds(const Layout&, std::size_t) {}
   };
@@ -196,6 +218,7 @@ template <class Cycle, class Layout = Order> class Search {
   Clock::time_point last_report_ = started_;
   std::uint64_t reported_choices_ = 0, last_choices_ = 0;
   std::size_t reported_deepest_ = 0;
+  Clock::time_point reported_deepest_at_ = started_;
   RecordCallback record_;
   std::size_t record_depth_ = 0;
 
@@ -344,19 +367,23 @@ template <class Cycle, class Layout = Order> class Search {
 
   void progress(std::size_t h, std::size_t deepest) {
     std::lock_guard lock(mutex_);
-    reported_choices_ += 1U << 20;
-    reported_deepest_ = std::max(reported_deepest_, deepest);
+    reported_choices_ += report_every;
     const auto now = Clock::now();
+    if(deepest > reported_deepest_) {
+      reported_deepest_ = deepest;
+      reported_deepest_at_ = now;
+    }
     if(now - last_report_ >= std::chrono::seconds(10)) {
       const auto seconds = std::chrono::duration<double>(now - last_report_).count();
-      const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - started_).count();
+      const auto elapsed = std::chrono::duration<double>(now - started_).count();
+      const auto deepest_at = std::chrono::duration<double>(reported_deepest_at_ - started_).count();
       // Each worker reports in batches. Only the final counters include
       // the last incomplete batch on every worker.
       const auto rate = (reported_choices_ - last_choices_) / (seconds * 1e6);
       std::cout << "row cycles: at least " << reported_choices_ << " choices, " << queued()
                 << " queued subtrees, current worker at prefix " << h
-                << ", deepest reported " << reported_deepest_ << ", " << rate
-                << " M choices/s, " << elapsed << " s elapsed\n" << std::flush;
+                << ", deepest reported " << reported_deepest_ << " (at " << hms(deepest_at) << "), " << rate
+                << " M choices/s, elapsed " << hms(elapsed) << '\n' << std::flush;
       last_report_ = now;
       last_choices_ = reported_choices_;
     }
@@ -391,11 +418,23 @@ template <class Cycle, class Layout = Order> class Search {
     return true;
   }
 
+  // The receiver rebuilds omitted lists from the last 2p rows. The list of
+  // untried values always stays. At the initial cut every list does.
+  typename Cycle::Payload release(typename Cycle::State& state, std::size_t h) const {
+    auto data = cycle_.release(state, h % p_);
+    if constexpr(wide)
+      if(state.offset >= 0 && h > static_cast<unsigned>(2 * p_))
+        for(int i = 0; i < p_; ++i)
+          if(data[i].size() > stored_list && i != static_cast<int>(h % p_) + state.offset)
+            typename Cycle::Payload::value_type{}.swap(data[i]);
+    return data;
+  }
+
   void donate(const Row* path, std::size_t h, Frame& frame) {
     std::lock_guard lock(mutex_);
     if(stop_ || !need_work_)
       return;
-    pending_.push_back({{path, path + h}, cycle_.release(frame.state, h % p_), frame.zeros});
+    pending_.push_back({{path, path + h}, release(frame.state, h), frame.zeros});
     need_work_.store(queued() < static_cast<unsigned>(2 * workers_), std::memory_order_relaxed);
     changed_.notify_one();
   }
@@ -405,6 +444,7 @@ template <class Cycle, class Layout = Order> class Search {
     // Both cycles can refer to lists owned by a live ancestor.
     std::deque<Frame> frames;
     std::array<std::size_t, 512> heads{};
+    std::array<WideSupport, (wide ? Order::max_period : 0)> support;
 
     void ensure(std::size_t h) {
       if(h >= frames.size()) {
@@ -448,7 +488,7 @@ template <class Cycle, class Layout = Order> class Search {
       auto& frame = stack.frames[k];
       if(!cycle_.pending(frame.state, k % p_))
         continue;
-      Job job{{stack.path.begin(), stack.path.begin() + k}, cycle_.release(frame.state, k % p_),
+      Job job{{stack.path.begin(), stack.path.begin() + k}, release(frame.state, k),
               frame.zeros, frame.state.offset};
       // At an inverted pair the prefix has a hole at k-1 and the
       // already selected value at k must survive backtracking.
@@ -474,6 +514,10 @@ template <class Cycle, class Layout = Order> class Search {
       if(!stack.enter(h, stride()))
         throw std::logic_error("job contains a redundant separator");
     cycle_.load(frames[initial].state, job.data);
+    if constexpr(wide)
+      if(job.offset >= 0 && initial > static_cast<unsigned>(2 * p_) &&
+         !cycle_.restore(path.data() + initial, initial % p_, end_ - initial, frames[initial].state))
+        return;
     frames[initial].zeros = job.zeros;
     if(!classic || job.offset == 2)
       cycle_.prioritize(frames[initial].state, initial % p_, initial, end_ - initial, job.zeros);
@@ -518,7 +562,7 @@ template <class Cycle, class Layout = Order> class Search {
             continue;
         }
       }
-      if((++counts.choices & 16383) == 1) {
+      if((++counts.choices & (poll_every - 1)) == 1) {
         const auto peak = options_.max_rss_bytes ? getMaxRSS() : 0;
         if(pausing_ || checkpoint_interrupt_requested() || (peak && peak >= options_.max_rss_bytes) ||
            (options_.checkpoint_seconds && Clock::now() >= deadline_)) {
@@ -546,15 +590,17 @@ template <class Cycle, class Layout = Order> class Search {
             return;
           }
         }
-        if(options_.phase_progress && counts.choices > 1 && (counts.choices - 1) % (1U << 20) == 0)
+        if(options_.phase_progress && counts.choices > 1 && (counts.choices - 1) % report_every == 0)
           progress(h, counts.deepest);
+        if(record_.poll)
+          record_.poll();
       }
 
       if(workers_ > 1 && !--until_split) {
         // Prefer large subtrees near the root. A donation contains
         // only the as yet untried siblings of the selected branch.
         const bool hungry = need_work_.load(std::memory_order_relaxed);
-        until_split = hungry ? 64 : 1024;
+        until_split = wide ? (hungry ? 1 : 16) : (hungry ? 64 : 1024);
         if(hungry && !schedule.replaying()) {
           for(auto k = initial; k <= h; ++k) {
             // A job needs a contiguous prefix. During a swap we can
@@ -572,8 +618,12 @@ template <class Cycle, class Layout = Order> class Search {
       const auto depth = h+1-2*p_;
       counts.valley.attempt(depth);
 #endif
-      if(!cycle_.extend(path.data() + h, root, end_ - h, here.state, child.state, x))
+      if constexpr(wide) {
+        if(!cycle_.extend(path.data() + h, root, end_ - h, here.state, child.state, x, nullptr, 0, stack.support.data()))
+          continue;
+      } else if(!cycle_.extend(path.data() + h, root, end_ - h, here.state, child.state, x)) {
         continue;
+      }
       ++counts.kept;
 #ifdef RLIFE_VALLEY
       ++counts.valley.levels[depth].kept;
@@ -705,8 +755,9 @@ template <class Cycle, class Layout = Order> class Search {
   }
 
 public:
-  Search(const Options& options, const Layout& order, const RuleTable& rule, unsigned bits, std::size_t end)
-    : order_(order), options_(options), cycle_(order, rule, options.left_edge, bits, options.return_by != 0),
+  template <class... CycleArgs>
+  Search(const Options& options, const Layout& order, const RuleTable& rule, unsigned bits, std::size_t end, CycleArgs... args)
+    : order_(order), options_(options), cycle_(order, rule, rows_edge(options), bits, options.return_by != 0, args...),
       plans_(order, end), p_(order.p),
       workers_(options.worker_count), end_(end), counts_(workers_), values_(1U << bits) {
     if(classic && options.left_edge == EdgeMode::Background) {
@@ -769,7 +820,10 @@ public:
         break;
       checkpoint(counts);
       reported_choices_ = counts.choices;
-      reported_deepest_ = counts.deepest;
+      if(counts.deepest > reported_deepest_) {
+        reported_deepest_ = counts.deepest;
+        reported_deepest_at_ = Clock::now();
+      }
     } while(queued() && !checkpoint_interrupt_requested());
     return std::move(solution_);
   }
