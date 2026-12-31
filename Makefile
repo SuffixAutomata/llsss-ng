@@ -8,6 +8,7 @@ NATIVE_FLAGS ?= -march=native
 endif
 CPPFLAGS ?=
 LDFLAGS ?=
+ZSTD_CPPFLAGS := $(if $(ZSTD_LIBS),-DRLIFE_ZSTD)
 
 TARGET := rlife
 SOURCES := src/main.cpp src/rlife/partition.cpp src/rlife/boundary_search.cpp src/rlife/terminal_search.cpp src/rlife/row_search.cpp src/rlife/frontier.cpp src/rlife/lattice_cycle.cpp
@@ -19,13 +20,13 @@ HEADERS := $(wildcard src/rlife/*.hpp)
 all: $(TARGET)
 
 $(TARGET): $(OBJECTS)
-	$(CXX) $(OBJECTS) $(LDFLAGS) -fopenmp -o $@
+	$(CXX) $(OBJECTS) $(LDFLAGS) -fopenmp $(ZSTD_LIBS) -o $@
 
 src/main.o: src/main.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(ZSTD_CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc -c $< -o $@
 
 src/rlife/%.o: src/rlife/%.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(ZSTD_CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -Isrc -c $< -o $@
 
 src/rlife/indexed_executor.o: src/rlife/indexed_executor.cpp src/rlife/indexed_executor.hpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(NATIVE_FLAGS) -fopenmp -Isrc -c $< -o $@
@@ -62,4 +63,5 @@ test: $(TARGET) build/structural_regression build/boundary_regression build/latt
 	python3 tests/lattice_rows.py ./$(TARGET)
 	python3 tests/boundary_search.py ./$(TARGET)
 	python3 tests/adaptive_checkpoint.py ./$(TARGET)
-	python3 tests/frontier.py ./$(TARGET)
+	python3 tests/frontier.py ./$(TARGET) $(if $(ZSTD_LIBS),--zstd)
+	python3 tests/frontier_live.py ./$(TARGET) $(if $(ZSTD_LIBS),--zstd)

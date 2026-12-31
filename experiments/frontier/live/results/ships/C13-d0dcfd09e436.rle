@@ -1,0 +1,13 @@
+#C llsss completion height=130 geometry=2c5-w13
+#C physical time phases 0..4 left-to-right; gap=16
+x = 149, y = 26, rule = B34678/S025678
+149b$149b$8bo31bobo30bobo63b3o7b$6bobobo61b2ob2o28b5o28b5o6b$7b3o28bob
+3obo26b2obob2o26bo5bo26bob3obo5b$5b7o28b3o28b7o27b5o27bob3obo5b$7b3o
+28b7o28b3o29b5o29b3o7b$6b5o29b3o30b3o30b3o30b3o7b$6b5o29b3o29b5o28b5o
+29b3o7b$7b3o29b5o29b3o30b3o28b7o5b$7b3o29b5o27b7o26b7o28b3o7b$7b3o29b
+5o29b3o30b3o30b3o7b$6b5o29b3o30b3o30b3o29b5o6b$7b3o29b5o29b3o29b5o29b
+3o7b$7b3o29b5o29b3o29b5o27bob3obo5b$7b3o31bo31bobo29bobobo28b2ob2o6b$
+8bo65bo32bo31bobo7b$6bobobo29bobo31bo31bobo30bobo7b$6bo3bo27bo2bo2bo
+27b2ob2o29bobo29bobobo6b$6b2ob2o27bo2bo2bo61b3o30bobo7b$6bobobo128b3o
+7b$7bobo29bo3bo28b5o29b3o40b$7bobo29b5o28bo3bo28bobobo29bobo7b$7bobo
+31bo31bobo73b$149b$149b!

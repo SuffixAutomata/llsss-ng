@@ -138,7 +138,7 @@ def period_nine():
     rule, k, p, w, birth, survival = primitive.FOUR_NINTHS
     boards = list(primitive.enumerate_strip(k, p, w, birth, survival, even=True))
     assert [(h, period) for h, period, _ in boards] == [(w, p)]
-    for pairs in ('auto', 'scaled', 'delayed', '0', '16'):
+    for pairs in ('auto', 'scaled', 'delayed', 'selective', '0', '16'):
         args = [*search, '--rule', rule, '--symmetry', 'even', '4c9-w4',
                 '--threads', '1', '--frontier-step', '9', '--frontier-lookahead', '9',
                 '--frontier-pairs', pairs]
@@ -156,7 +156,7 @@ def period_nine():
             '--threads', '1', '--frontier-step', '9', '--frontier-lookahead', '9']
     base, _ = status(*args)
     seen = {base['choices']}
-    for mode in ('scaled', 'delayed'):
+    for mode in ('scaled', 'delayed', 'selective'):
         result, _ = status(*args, '--frontier-pairs', mode)
         assert base['reason'] == result['reason'] == 'exhausted'
         assert result['choices'] not in seen
@@ -228,7 +228,11 @@ def wide_queue():
     # First breadth layer of a real 20-bit odd strip. Keep ascending
     # order so we can select the child with first live row 0x42108.
     # Eight independent copies of a c/3 ship fit across all 39 cells.
+    # The 20-bit layout can leave large domains implicit. Such small
+    # blocks stay literal even in a compressed queue.
+    storage = 'zstd' if '--zstd' in sys.argv else 'plain'
     pause, _ = status(*search, '--rule', 'B24/S024', '--symmetry', 'odd', 'c3-w39',
+                      '--frontier-storage', storage,
                       '--return-by', '34', '--frontier-cache', '0', '--frontier-lookahead', '0',
                       '--frontier-until', '7', '--threads', '1', '--search-name', 'wide')
     assert pause['reason'] == 'row_limit' and pause['frontier_levels'] == {'7': 1796}
@@ -238,6 +242,8 @@ def wide_queue():
         '--', '--status-output', 'wide.json')
     child = json.loads(Path('wide.json').read_text())
     assert child['frontier_levels'] == {'7': 1}
+    tag = b'YNRF' if storage == 'zstd' else b'XNRF'
+    assert tag in Path(child['checkpoint']).read_bytes()[:4096]
     result, _ = status(binary, 'llsss', '--load', child['checkpoint'],
                        '--frontier-step', '8', '--frontier-lookahead', '32')
     assert result['reason'] == 'completion' and result['height'] == 34
@@ -420,7 +426,7 @@ with tempfile.TemporaryDirectory() as work:
     for bad in [['--frontier-step', '33', '2c5-w11'], ['--frontier-lookahead', '65', '2c5-w11'],
                 ['--frontier-pairs', '129', '2c5-w11'], ['--frontier-pairs', '0', '2c7-w11'],
                 ['--frontier-pairs', 'scaled', '2c7-w11'],
-                ['--frontier-pairs', 'delayed', '2c7-w11'],
+                ['--frontier-pairs', 'delayed', '2c7-w11'], ['--frontier-pairs', 'selective', '2c7-w11'],
                 ['--frontier-order', 'invalid', '2c5-w11'], ['--frontier-order', 'irregular', '2c6-w11'],
                 ['c4d-w11'], ['c2-w9'], ['c10-w10'], ['--frontier-order', 'cycle', '3c9-w11'],
                 ['4c9-w21'], ['--frontier-until', '0', '2c9-w7']]:

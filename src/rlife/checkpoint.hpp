@@ -15,12 +15,15 @@ inline constexpr std::array<std::uint8_t, 16> checkpoint_magic_ = {
 inline constexpr std::uint32_t checkpoint_version_ = 7;
 inline constexpr std::uint32_t adaptive_checkpoint_version_ = 8;
 inline constexpr std::uint32_t frontier_checkpoint_version_ = 9;
+inline constexpr std::uint32_t frontier_zstd_encoding_ = 0x46524e59U;
 inline constexpr std::uint32_t oldest_checkpoint_version_ = 4;
 inline constexpr std::size_t checkpoint_buffer_size_ = 8U * 1024U * 1024U;
+inline constexpr std::size_t compact_buffer_size_ = 64U * 1024U;
 
 class CheckpointWriter {
 public:
-  explicit CheckpointWriter(std::ostream& output) : output_(output), encoded_(checkpoint_buffer_size_) {}
+  explicit CheckpointWriter(std::ostream& output, std::size_t buffer = checkpoint_buffer_size_)
+      : output_(output), encoded_(std::max(buffer, sizeof(std::uint64_t))) {}
 
   void bytes(const void* data, std::size_t size) {
     output_.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
@@ -95,12 +98,16 @@ class CheckpointReader {
 public:
   CheckpointReader(std::istream& input, std::uint64_t size) : input_(input), remaining_(size), encoded_(checkpoint_buffer_size_) {}
 
+  void capture(CheckpointWriter* writer) { copy_ = writer; }
+
   void bytes(void* data, std::size_t size) {
     if(size > remaining_)
       throw std::runtime_error("checkpoint is truncated");
     input_.read(static_cast<char*>(data), static_cast<std::streamsize>(size));
     if(!input_)
       throw std::runtime_error("failed while reading checkpoint");
+    if(copy_)
+      copy_->bytes(data, size);
     checksum(data, size);
     remaining_ -= size;
   }
@@ -189,6 +196,7 @@ private:
   }
 
   std::istream& input_;
+  CheckpointWriter* copy_ = nullptr;
   std::uint64_t remaining_;
   std::vector<std::uint8_t> encoded_;
   std::uint64_t checksum_ = 14695981039346656037ULL;
@@ -363,11 +371,20 @@ inline std::size_t Solver::checkpoint_size(std::uint64_t value, std::string_view
   return static_cast<std::size_t>(value);
 }
 
-inline void Solver::load_checkpoint(const std::string& path) {
-  std::vector<char> stream_buffer(checkpoint_buffer_size_);
-  std::ifstream input;
-  input.rdbuf()->pubsetbuf(stream_buffer.data(), static_cast<std::streamsize>(stream_buffer.size()));
-  input.open(path, std::ios::binary | std::ios::ate);
+inline void Solver::load_checkpoint(const std::string& path, FrontierImage* image) {
+  const bool reuse = image && !image->metadata.empty();
+  std::vector<char> stream_buffer;
+  std::ifstream file;
+  std::istringstream memory;
+  if(reuse) {
+    memory.str(image->metadata);
+    memory.seekg(0, std::ios::end);
+  } else {
+    stream_buffer.resize(checkpoint_buffer_size_);
+    file.rdbuf()->pubsetbuf(stream_buffer.data(), static_cast<std::streamsize>(stream_buffer.size()));
+    file.open(path, std::ios::binary | std::ios::ate);
+  }
+  std::istream& input = reuse ? static_cast<std::istream&>(memory) : file;
   if(!input) {
     throw std::runtime_error("cannot open checkpoint: " + path);
   }
@@ -384,8 +401,22 @@ inline void Solver::load_checkpoint(const std::string& path) {
     throw std::runtime_error("unsupported checkpoint format: " + path);
   }
 
+  // Retain the exact config and graph, before inspection-only overrides.
+  // Replaying these bytes through the normal reader keeps child overrides
+  // and all configuration validation identical to a direct load.
+  std::ostringstream metadata;
+  std::optional<CheckpointWriter> capture;
+  if(image && !reuse && checkpoint_version == frontier_checkpoint_version_) {
+    // Metadata is mirrored directly by bytes(). No large vector needs
+    // re-encoding while the full parent checkpoint is also resident.
+    capture.emplace(metadata, compact_buffer_size_);
+    capture->bytes(magic.data(), magic.size());
+    capture->u32(checkpoint_version);
+    reader.capture(&*capture);
+  }
   const auto saved = read_config(reader, checkpoint_version);
   merge_checkpoint_config(saved);
+  bool stored_compressed = false;
   if(checkpoint_version >= adaptive_checkpoint_version_) {
     // Pin the chosen engine. A new auto-selection policy must never
     // reinterpret a row queue as a slice frontier (or vice versa).
@@ -415,7 +446,12 @@ inline void Solver::load_checkpoint(const std::string& path) {
       if(!options_.explicitly_set.contains("--frontier-order"))
         f.order = static_cast<FrontierOrder>(mode);
       const auto encoding = reader.u32();
-      if(encoding >= 0x46524e55U && encoding <= 0x46524e58U)
+      stored_compressed = encoding == frontier_zstd_encoding_;
+      if(!options_.explicitly_set.contains("--frontier-storage"))
+        f.compressed = stored_compressed;
+      if(stored_compressed || f.compressed)
+        FrontierStorage::require_codec();
+      if(encoding >= 0x46524e55U && encoding <= frontier_zstd_encoding_)
         read_option("--frontier-pairs", f.pairs);
       else if(encoding != 0x46524e54U)
         throw std::runtime_error("unsupported frontier queue encoding");
@@ -451,11 +487,34 @@ inline void Solver::load_checkpoint(const std::string& path) {
     (void)reader.u64(); // Old depth record. Each resumed run starts its own.
     row_choices_ = reader.u64();
     row_kept_ = reader.u64();
+    if(capture) {
+      reader.capture(nullptr);
+      capture->u64(0);
+    }
     const auto jobs = reader.u64();
     if(jobs && options_.return_plan == ReturnPlan::Slices)
       throw std::runtime_error("unexpected row jobs in slice checkpoint");
-    for(std::uint64_t i = 0; i < jobs; ++i)
-      row_jobs_.push_back(reader.vector_u64());
+    FrontierStorage codec;
+    auto ingest = [&](auto& block) {
+      if(options_.return_plan == ReturnPlan::Frontier && !stored_compressed) {
+        if(FrontierStorage::packed(block))
+          throw std::runtime_error("unexpected compressed frontier block");
+        if(options_.frontier.compressed)
+          codec.pack(block);
+      }
+    };
+    if(reuse) {
+      if(jobs || image->blocks.empty())
+        throw std::logic_error("invalid partition snapshot");
+      row_jobs_.swap(image->blocks);
+      for(auto& block : row_jobs_)
+        ingest(block);
+    } else {
+      for(std::uint64_t i = 0; i < jobs; ++i)
+        ingest(row_jobs_.emplace_back(reader.vector_u64()));
+    }
+    if(capture)
+      reader.capture(&*capture);
   }
   exhausted_ = reader.boolean();
   completion_at_current_row_ = reader.boolean();
@@ -510,6 +569,22 @@ inline void Solver::load_checkpoint(const std::string& path) {
     pair_gates_.push_back(std::move(gate));
   }
   loaded_checkpoint_fingerprint_ = CheckpointFingerprint{static_cast<std::uint64_t>(end), reader.finish()};
+  if(capture) {
+    capture->finish();
+    image->metadata = std::move(metadata).str();
+    image->source = loaded_checkpoint_fingerprint_;
+  } else if(reuse) {
+    loaded_checkpoint_fingerprint_ = image->source;
+  }
+  // Validate the checksum before decoding any frame. Ordinarily decode
+  // only on activation. An explicit conversion restores all blocks.
+  if(stored_compressed && !options_.frontier.compressed)
+    for(auto& block : row_jobs_)
+      if(FrontierStorage::packed(block)) {
+        std::vector<std::uint64_t> plain;
+        FrontierStorage::unpack(block, plain);
+        block.swap(plain);
+      }
 }
 
 inline void Solver::validate_loaded_state() const {
@@ -593,17 +668,20 @@ inline void Solver::save_checkpoint() {
   auto temporary = path;
   temporary += ".tmp";
   {
-    std::vector<char> stream_buffer(checkpoint_buffer_size_);
+    // Reaching the frontier RSS limit is itself a reason to save.
+    // Avoid allocating two more 8 MiB buffers on that path.
+    const bool frontier = options_.return_plan == ReturnPlan::Frontier;
+    const auto buffer = frontier && memory_cap_reached_ ? compact_buffer_size_ : checkpoint_buffer_size_;
+    std::vector<char> stream_buffer(buffer);
     std::ofstream output;
     output.rdbuf()->pubsetbuf(stream_buffer.data(), static_cast<std::streamsize>(stream_buffer.size()));
     output.open(temporary, std::ios::binary | std::ios::out | std::ios::trunc);
     if(!output) {
       throw std::runtime_error("cannot open checkpoint for writing: " + temporary.string());
     }
-    CheckpointWriter writer(output);
+    CheckpointWriter writer(output, buffer);
     writer.bytes(checkpoint_magic_.data(), checkpoint_magic_.size());
     const bool adaptive = options_.return_plan != ReturnPlan::Fixed;
-    const bool frontier = options_.return_plan == ReturnPlan::Frontier;
     writer.u32(frontier ? frontier_checkpoint_version_ : adaptive ? adaptive_checkpoint_version_ : checkpoint_version_);
     write_config(writer, options_);
     if(adaptive) {
@@ -615,7 +693,7 @@ inline void Solver::save_checkpoint() {
         writer.u32(f.target);
         writer.u32(f.cache);
         writer.u32(static_cast<unsigned>(f.order));
-        writer.u32(0x46524e58U);
+        writer.u32(f.compressed ? frontier_zstd_encoding_ : 0x46524e58U);
         writer.u32(f.pairs);
         writer.u32(frontier_progress_.probe);
         writer.u64(frontier_progress_.goal);

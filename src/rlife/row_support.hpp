@@ -424,7 +424,11 @@ inline bool projectable(const Order& order) {
 // Scaled skips the join when the product of its two lists is over four
 // times the size of the next domain. Rows, the default of the rows
 // engine, is Scaled at 3c/8 and otherwise Delayed, with higher limits.
-enum class LowerJoin { Standard, Scaled, Delayed, Rows };
+enum class LowerJoin { Standard, Scaled, Delayed, Rows, Selective };
+
+struct JoinCounts {
+  Word immediate = 0, delayed = 0, skipped = 0;
+};
 
 // Experiments can substitute a transfer implementation while replaying
 // the same projected choices. Normal builds use the original table.
@@ -704,7 +708,8 @@ public:
 
   template <class Links = std::nullptr_t>
   bool extend(Row* t, int root, std::size_t free, const State& at, State& child, Row x,
-              Links links = nullptr, unsigned defer_over = 0, WideSupport* support = nullptr) const {
+              Links links = nullptr, unsigned defer_over = 0, WideSupport* support = nullptr,
+              JoinCounts* decisions = nullptr) const {
     // Choosing x also fixes the first two inputs of the equation in
     // the following time phase. If it supports no row there we can
     // skip expanding the incoming link entirely.
@@ -761,7 +766,28 @@ public:
     const int next = (root + 1) % p_;
     if(!propagate(t + 1, next, child, free - 1, false, j - 1, support, &at))
       return false;
-    if(join_ == LowerJoin::Delayed)
+    // Use only list sizes already available after forward propagation.
+    // If the immediate join is too expensive per next choice, try the
+    // earlier relation whose Z has just become known, or do neither.
+    bool delayed = join_ == LowerJoin::Delayed;
+    if(join_ == LowerJoin::Selective) {
+      const auto k = order_.k;
+      const auto zs = at.lists[source]->size();
+      const bool eligible = conditional_ && !at.offset && ys.size() <= 128;
+      const bool immediate = eligible && zs <= 64 && zs * ys.size() <= join_ratio_ * child.lists[next]->size();
+      if(!immediate && eligible && free > 4U*p_) {
+        const auto ms = child.lists[(root+k)%p_]->size();
+        delayed = ms <= join_rows_ && ms * child.lists[(root+3*k-p_)%p_]->size() <= join_pairs_;
+      }
+      if(decisions) {
+        decisions->immediate += immediate;
+        decisions->delayed += delayed;
+        decisions->skipped += !immediate && !delayed;
+      }
+      if(!immediate && !delayed)
+        return true;
+    }
+    if(delayed)
       return !conditional_ || at.offset || free <= 4U*p_ || ys.size() > 128 ||
 #if defined(RLIFE_SUPPORT_CHECK)
              agree(child, [&](State& s) { return condition_at_z<true>(t, root, s, free); },

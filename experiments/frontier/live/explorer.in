@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- Built from the CSV files by live/verify.py. No network access required. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Frontier costs and coverage · rlife</title>
+<style>
+:root{--ink:#172e34;--muted:#475f63;--teal:#006b65;--rust:#a2482c;--line:#c8d4ce;--paper:#fbfbf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1010px;margin:auto;padding:30px 38px}
+header{border-top:3px solid;padding:15px 0 0}
+small,label{display:block;font-weight:700;color:var(--teal);text-transform:uppercase;font-size:12px;letter-spacing:.09em}
+h1{font:normal clamp(32px,5.8vw,52px)/1.08 Georgia,serif;letter-spacing:-.025em;margin:7px 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:0 clamp(14px,3vw,32px);border-bottom:1px solid var(--line)}
+a{color:var(--teal);text-underline-offset:4px}
+nav a{font-weight:650;text-decoration:none;padding:7px 0 9px;border-bottom:3px solid transparent;color:var(--muted)}
+nav a[aria-current]{border-color:var(--teal);color:var(--teal)}
+a:focus-visible,select:focus-visible{outline:3px solid var(--rust);outline-offset:3px}
+select{display:block;width:100%;margin-top:5px;padding:7px 10px;border:1px solid #9eb4aa;border-radius:4px;font:500 16px/1.4 system-ui,sans-serif;color:var(--ink);background:white;cursor:pointer}
+select:hover,nav a:hover{background:#dcefe6}
+.controls{margin:20px 0 18px;display:flex;flex-wrap:wrap;gap:12px 20px}
+label{flex:auto;min-width:0}
+label:first-child{flex-grow:3}
+h2{font-size:18px;margin:0 0 14px;font-weight:600}
+p{margin:9px 0 12px;max-width:82ch}
+#plot{border-block:1px solid var(--line);padding:12px 0}
+.bar{display:grid;align-items:center;grid-template-columns:172px 1fr 149px;gap:14px;min-height:36px}
+.track{height:15px;background:#e6ece7}
+.fill{height:100%;background:var(--teal)}
+.alternate .fill{background:var(--rust)}
+.value{text-align:right;font-weight:600}
+#note,footer{color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line);padding-top:12px;margin-top:22px}
+#readout{margin:14px 0 0}
+#readout:empty{display:none}
+@media(max-width:675px){
+ main{padding:18px 16px}nav{font-size:14px}
+ .bar{grid-template-columns:auto 1fr;gap:3px 8px;padding:5px 0;font-size:14px}
+ .value{grid-column:2;grid-row:1}.track{height:10px;grid-column:1/-1;grid-row:2}
+ h2{font-size:16px}.controls{margin:15px 0}
+ label:first-child{flex-basis:100%}
+ select{font-size:15px}
+}
+</style>
+<main>
+<header>
+<small>rlife &nbsp; / &nbsp; Frontier experiments</small>
+<h1>Search costs and coverage</h1>
+<nav aria-label="Measurements">
+<a href="#search">Search costs</a>
+<a href="#early">Early coverage</a>
+<a href="#ranges">Queue checks</a>
+<a href="#io">Checkpoint I/O</a>
+<a href="#activation">Reactivation</a>
+</nav>
+</header>
+<noscript>Enable JavaScript for the controls or read the <a href="costs.md">tables</a>.</noscript>
+<div id="controls" class="controls"></div>
+<section aria-live="polite" aria-atomic="true">
+<h2 id="detail"></h2>
+<div id="plot"></div>
+<p id="readout"></p>
+<p id="note"></p>
+</section>
+<footer>Measured on one Intel Core i7-12700. &nbsp; <a href="costs.md">Tables and time ratios</a> · <a href="../README.md">Methods</a> · <a href="../EXTENSIONS.md">Queue checks</a></footer>
+</main>
+<script>
+"use strict";
+const data = @@DATA@@;
+const get = id => document.getElementById(id);
+const fmt = (n,d=0) => n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const labels = {off:"Chronological",control:"FIFO control",grid:"Grid",cutoff:"Cutoff",original:"Original solver",
+  projected:"Projected",selective:"Selective",delayed:"Delayed",scaled:"Scaled",zstd:"Zstandard","selective-zstd":"Selective + Zstd"};
+const fields = ["Elapsed seconds","CPU seconds","Peak resident MB"];
+const archives=Object.keys(data.io);
+const state = {search:[Object.keys(data.search)[0],fields[0]],early:["A","Grid budget","8"],
+  ranges:["Both","Histories","1923"],io:[archives[0],fields[0]],activation:[archives[0],fields[0],"auto"]};
+const screens = {
+  search:[["Search",Object.keys(data.search)],["Measure",[...fields,"Choices"]]],
+  early:[["Archived job",["A","B"]],["Stop at",["Cutoff budget","Grid budget","End of job"]],["Rows in prefix",["4","8","12","16","20","24"]]],
+  ranges:[["Archived job",["Both","A","B"]],["Measure",["Histories","Prefixes checked"]],["Cut",["1922","1923"]]],
+  io:[["Archive",archives],["Measure",[...fields,"File MB"]]],
+  activation:[["Archive",archives],["Measure",[...fields,"Choices"]],["Pair policy",["auto","scaled","selective"]]]
+};
+function element(tag,cls,text){
+  const item=document.createElement(tag);
+  if(cls) item.className=cls;
+  if(text!==undefined) item.textContent=text;
+  return item;
+}
+function bars(rows,decimals){
+  const max=Math.max(...rows.map(row=>row[1]));
+  get("plot").replaceChildren();
+  for(const [label,value,alternate] of rows){
+    const bar=element("div",alternate?"bar alternate":"bar");
+    const track=element("div","track"),fill=element("div","fill");
+    fill.style.width=(max?100*value/max:0)+"%";
+    track.append(fill);
+    bar.append(element("span","",label),track,element("span","value",fmt(value,decimals)));
+    get("plot").append(bar);
+  }
+}
+function draw(tab){
+  const [key,metric,h]=state[tab];
+  const field=screens[tab][1][1].indexOf(metric);
+  const digits=[3,3,1,tab==="io"?2:0][field];
+  let title,description,note;
+  if(tab==="search"){
+    const [detail,count,results]=data.search[key];
+    title=detail;
+    const reference=results.off?"off":"control";
+    const rows=Object.keys(results).map(mode=>[labels[mode],results[mode][field],mode===reference]);
+    bars(rows,digits);
+    const smallest=Math.min(...rows.map(row=>row[1]));
+    const best=rows.filter(row=>row[1]===smallest).map(row=>row[0]);
+    description=metric+" · "+best.join(", ")+(best.length===1?" has":" share")+" the lowest measured value. The rust bar marks the "+labels[reference].toLowerCase()+" comparison.";
+    note=count===1?"One run per setting. Small differences may reflect background load or scheduling.":
+      "Three runs per setting. Times and choices show medians. Memory shows the largest observed peak.";
+    if(key.includes("Archived")) note+=" Each run includes the saved cut and its continuation.";
+    if(results.grid) note+=" Grid and cutoff include the chronological remainder.";
+  }else if(tab==="early"){
+    const cap=["cutoff","grid","total"][field];
+    const results=data.early[[key,cap,h].join(".")],rows=[];
+    const modes=["off","cutoff","grid"];
+    for(const m of modes) rows.push([labels[m]+" hits",results[m][1]],[labels[m]+" families",results[m][2],true]);
+    bars(rows,0);
+    const budgets=modes.map(m=>fmt(results[m][0]));
+    title=(cap==="total"?"Complete job "+key:"Job "+key+" · "+budgets[0]+" choices")+" · "+h+"-row families";
+    description="The largest family contributed "+modes.map(m=>fmt(results[m][4])+" "+labels[m].toLowerCase()+(results[m][4]===1?" hit":" hits")).join(", ")+".";
+    description+=" Effective family counts in chart order are "+modes.map(m=>fmt(results[m][3],2)).join(", ")+".";
+    note="A hit confirms a 40-row probe. Families count distinct prefixes with at least one hit. The budget includes generation and probing. Pricing is timed separately.";
+    if(cap==="total") note+=" Total choices in chart order are "+budgets.join(", ")+".";
+    if(key==="A") note+=cap==="total"?" The known ship ranks "+modes.map(m=>fmt(results[m][5])).join(", ")+" among hits in chart order.":" The known ship has yet to appear.";
+  }else if(tab==="ranges"){
+    const jobs=key==="Both"?["A","B"]:[key];
+    const kinds=["identical","absent","lists","bound","both"];
+    const names=["Identical","Missing in some","Lists differ","Bounds differ","Both differ"];
+    const total=(kind,i)=>jobs.reduce((sum,j)=>sum+data.ranges[j+"."+h][kind][i],0);
+    bars(kinds.map((k,i)=>[names[i],total(k,field),k==="absent"]),0);
+    const changed=kinds.slice(1).reduce((n,k)=>n+total(k,0),0);
+    title=(key==="Both"?"Jobs A and B":"Job "+key)+" · h = "+fmt(+h)+" · "+metric;
+    description="All seven policies agreed on the continuations to height 1,980. The independent check examined "+fmt(changed)+" histories with differences, including "+fmt(total("absent",0))+" missing from at least one queue.";
+    note="For missing histories the test removed all restrictions. For a shared history it looked for a continuation admitted by only some saved lists and bounds. Identical records need no search. A shared omission would be invisible to this check.";
+  }else if(tab==="activation"){
+    const r=data.activation[key][h];
+    const order=["off plain","off zstd","intersect plain","intersect zstd"];
+    const names=["Plain","Zstandard","Replay plain","Replay Zstandard"];
+    const base=r[order[0]], replay=r[order[2]];
+    bars(order.map((name,i)=>[names[i],r[name][field],i>=2]),digits);
+    title=key+" · "+metric+" · "+fmt(base[4])+" input records";
+    description="Replay removed "+fmt(replay[7])+" list entries and refuted "+fmt(replay[6])+" jobs. The next cut held "+fmt(replay[5])+" records with replay and "+fmt(base[5])+" without it.";
+    note="Rust marks replay followed by intersection with the saved lists. Each run reloads the same partition and advances one chronological row without a probe. Times and choices show medians of three runs. Memory shows the largest peak.";
+  }else{
+    const r=data.io[key];
+    const order=["save plain","save zstd","load plain","load zstd","previous plain","partition plain","partition zstd","restore plain"];
+    const names=["Save plain","Save Zstandard","Load plain","Load Zstandard","Old partitioner","Split plain","Split Zstandard","Restore plain"];
+    bars(order.map((key,i)=>[names[i],r[key][field],key.endsWith("zstd")]),digits);
+    title=key+" · "+metric;
+    description="Zstandard reduces the saved size by "+fmt(100*(1-r["save zstd"][3]/r["save plain"][3]),1)+"%. The restored file matched every byte of the normalized plain checkpoint.";
+    note="Rust marks compressed saves, loads and splits. Splitting writes four children. Loading may leave blocks compressed. Restoring decodes and writes the entire file. Times show medians of three runs and memory shows the highest peak.";
+  }
+  get("detail").textContent=title;
+  get("readout").textContent=description;
+  get("note").textContent=note;
+}
+function view(){
+  const id=location.hash.slice(1);
+  const tab=Object.hasOwn(screens,id)?id:"search";
+  for(const link of document.querySelectorAll("nav a")){
+    if(link.hash==="#"+tab) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  }
+  get("controls").replaceChildren();
+  screens[tab].forEach(([label,options],i)=>{
+    const wrap=element("label","",label),select=element("select");
+    options.forEach(value=>select.add(new Option(value,value)));
+    select.value=state[tab][i];
+    select.addEventListener("change",()=>{state[tab][i]=select.value;draw(tab)});
+    wrap.append(select);
+    get("controls").append(wrap);
+  });
+  draw(tab);
+}
+addEventListener("hashchange",view);
+view();
+</script>
+</html>

@@ -14,6 +14,13 @@ target_compile_features(rlife PRIVATE cxx_std_20)
 target_compile_options(rlife PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(rlife PRIVATE rlife_indexed_executor)
 
+option(RLIFE_ZSTD "Support independently compressed frontier blocks" OFF)
+if(RLIFE_ZSTD)
+  find_library(RLIFE_ZSTD_LIBRARY NAMES zstd libzstd.so.1 REQUIRED)
+  target_compile_definitions(rlife PRIVATE RLIFE_ZSTD)
+  target_link_libraries(rlife PRIVATE ${RLIFE_ZSTD_LIBRARY})
+endif()
+
 option(RLIFE_NATIVE "Optimize for the build host CPU" ON)
 if(RLIFE_NATIVE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
@@ -76,6 +83,12 @@ if(BUILD_TESTING)
   add_test(
     NAME frontier
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/frontier.py $<TARGET_FILE:rlife>
+            $<$<BOOL:${RLIFE_ZSTD}>:--zstd>
+  )
+  add_test(
+    NAME frontier_live
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/frontier_live.py $<TARGET_FILE:rlife>
+            $<$<BOOL:${RLIFE_ZSTD}>:--zstd>
   )
   add_test(
     NAME search_regression_full
@@ -87,6 +100,6 @@ if(BUILD_TESTING)
   )
   set_tests_properties(search_regression_full PROPERTIES TIMEOUT 300 LABELS "full;regression")
   set_tests_properties(search_smoke PROPERTIES TIMEOUT 60 LABELS "smoke;regression")
-  set_tests_properties(structural_regression boundary_regression lattice_regression lattice_rows boundary_search adaptive_checkpoint frontier frontier_projection
+  set_tests_properties(structural_regression boundary_regression lattice_regression lattice_rows boundary_search adaptive_checkpoint frontier frontier_projection frontier_live
                        PROPERTIES TIMEOUT 120 LABELS "regression")
 endif()

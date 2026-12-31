@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- Built from the CSV files by live/verify.py. No network access required. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Frontier costs and coverage · rlife</title>
+<style>
+:root{--ink:#172e34;--muted:#475f63;--teal:#006b65;--rust:#a2482c;--line:#c8d4ce;--paper:#fbfbf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1010px;margin:auto;padding:30px 38px}
+header{border-top:3px solid;padding:15px 0 0}
+small,label{display:block;font-weight:700;color:var(--teal);text-transform:uppercase;font-size:12px;letter-spacing:.09em}
+h1{font:normal clamp(32px,5.8vw,52px)/1.08 Georgia,serif;letter-spacing:-.025em;margin:7px 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:0 clamp(14px,3vw,32px);border-bottom:1px solid var(--line)}
+a{color:var(--teal);text-underline-offset:4px}
+nav a{font-weight:650;text-decoration:none;padding:7px 0 9px;border-bottom:3px solid transparent;color:var(--muted)}
+nav a[aria-current]{border-color:var(--teal);color:var(--teal)}
+a:focus-visible,select:focus-visible{outline:3px solid var(--rust);outline-offset:3px}
+select{display:block;width:100%;margin-top:5px;padding:7px 10px;border:1px solid #9eb4aa;border-radius:4px;font:500 16px/1.4 system-ui,sans-serif;color:var(--ink);background:white;cursor:pointer}
+select:hover,nav a:hover{background:#dcefe6}
+.controls{margin:20px 0 18px;display:flex;flex-wrap:wrap;gap:12px 20px}
+label{flex:auto;min-width:0}
+label:first-child{flex-grow:3}
+h2{font-size:18px;margin:0 0 14px;font-weight:600}
+p{margin:9px 0 12px;max-width:82ch}
+#plot{border-block:1px solid var(--line);padding:12px 0}
+.bar{display:grid;align-items:center;grid-template-columns:172px 1fr 149px;gap:14px;min-height:36px}
+.track{height:15px;background:#e6ece7}
+.fill{height:100%;background:var(--teal)}
+.alternate .fill{background:var(--rust)}
+.value{text-align:right;font-weight:600}
+#note,footer{color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line);padding-top:12px;margin-top:22px}
+#readout{margin:14px 0 0}
+#readout:empty{display:none}
+@media(max-width:675px){
+ main{padding:18px 16px}nav{font-size:14px}
+ .bar{grid-template-columns:auto 1fr;gap:3px 8px;padding:5px 0;font-size:14px}
+ .value{grid-column:2;grid-row:1}.track{height:10px;grid-column:1/-1;grid-row:2}
+ h2{font-size:16px}.controls{margin:15px 0}
+ label:first-child{flex-basis:100%}
+ select{font-size:15px}
+}
+</style>
+<main>
+<header>
+<small>rlife &nbsp; / &nbsp; Frontier experiments</small>
+<h1>Search costs and coverage</h1>
+<nav aria-label="Measurements">
+<a href="#search">Search costs</a>
+<a href="#early">Early coverage</a>
+<a href="#ranges">Queue checks</a>
+<a href="#io">Checkpoint I/O</a>
+<a href="#activation">Reactivation</a>
+</nav>
+</header>
+<noscript>Enable JavaScript for the controls or read the <a href="costs.md">tables</a>.</noscript>
+<div id="controls" class="controls"></div>
+<section aria-live="polite" aria-atomic="true">
+<h2 id="detail"></h2>
+<div id="plot"></div>
+<p id="readout"></p>
+<p id="note"></p>
+</section>
+<footer>Measured on one Intel Core i7-12700. &nbsp; <a href="costs.md">Tables and time ratios</a> · <a href="../README.md">Methods</a> · <a href="../EXTENSIONS.md">Queue checks</a></footer>
+</main>
+<script>
+"use strict";
+const data = {"search":{"O120 · Final build":["B36/S245 · 4c9-w23 · odd · No return through W = 120 · 8 workers",1,{"off":[486.237592,3870.832512,332.161024,42387883819],"control":[482.311141,3850.829349,320.212992,42387883819],"cutoff":[506.920615,4038.445515,303.828992,42506128308],"grid":[532.20624,4129.817945,304.754688,42632452346],"selective":[363.883605,2807.821461,235.880448,7405738091],"zstd":[487.77721,3886.966974,249.5488,42387883819],"selective-zstd":[355.475815,2809.74169,208.805888,7405738091]}],"O120 · Idle workers take ranges":["B36/S245 · 4c9-w23 · odd · No return through W = 120 · 8 workers",1,{"off":[482.293421,3836.730166,333.123584,42387883819],"control":[485.362927,3790.73397,302.501888,42387883819],"cutoff":[549.911237,4045.09618,306.74944,42506128308],"grid":[652.047704,4035.006195,317.280256,42632452346],"scaled":[370.336916,2948.092964,240.20992,8883849872],"delayed":[380.706484,2944.027443,246.931456,13408493155],"selective":[368.676169,2797.491545,229.31456,7405738091],"zstd":[491.042819,3839.472231,257.69984,42387883819]}],"O120 · Fixed batches":["B36/S245 · 4c9-w23 · odd · No return through W = 120 · 8 workers",1,{"off":[487.028404,3813.805549,332.931072,42387883819],"control":[598.455594,3779.53345,310.054912,42387883819],"cutoff":[652.914996,4001.252523,306.679808,42506128308],"grid":[651.437391,4020.98581,314.085376,42632452346],"scaled":[382.960425,2936.993893,243.400704,8883849872],"delayed":[381.486088,2939.562372,244.30592,13408493155],"selective":[352.011496,2787.892384,243.539968,7405738091]}],"P422 · 1 worker":["B36/S245 · 2c5-w19 · odd · Ship found",3,{"off":[43.777956,43.77348,28.65152,285039613],"cutoff":[42.27632,42.271774,28.512256,285105743],"grid":[42.534279,42.520538,28.614656,285136048],"scaled":[56.304414,56.299448,28.22144,115759713],"delayed":[52.326796,52.321102,28.151808,179516800],"selective":[58.635233,58.630247,28.532736,112672972],"projected":[43.400168,43.395648,28.516352,285039613],"original":[42.133259,42.12911,28.286976,285039613]}],"N421 · 1 worker":["B36/S245 · 2c5-w19 · odd · No return through W = 421",3,{"off":[42.414157,42.409971,28.459008,280432996],"cutoff":[42.345202,42.304971,28.59008,280493697],"grid":[42.616048,42.603087,28.573696,280524007],"scaled":[54.981434,54.976028,28.24192,113790120],"delayed":[51.978215,51.972961,28.307456,176917524],"selective":[57.774795,57.768631,28.28288,110758839],"projected":[41.49338,41.488559,28.540928,280432996],"original":[42.482552,42.477693,28.340224,280432996]}],"P63 · 1 worker":["B346/S125678 · 3c7-w7 · odd · Ship found",3,{"off":[0.051612,0.050267,8.216576,101],"cutoff":[0.051948,0.050607,8.138752,101],"grid":[0.050355,0.049017,8.27392,101],"scaled":[0.050499,0.049181,8.339456,54],"delayed":[0.050815,0.049518,8.024064,87],"selective":[0.050766,0.049433,8.347648,54],"projected":[0.05043,0.049037,8.146944,101],"original":[0.051269,0.049887,7.688192,101]}],"C13 · 1 worker":["B34678/S025678 · 2c5-w13 · odd · Ship found",3,{"off":[0.073695,0.072349,8.654848,185294],"cutoff":[0.086258,0.084935,8.585216,241659],"grid":[0.088314,0.086996,8.68352,245625],"scaled":[0.086682,0.085307,8.37632,88900],"delayed":[0.090913,0.08944,8.699904,116956],"selective":[0.089679,0.088359,9.003008,86839],"projected":[0.072631,0.071292,8.691712,185294],"original":[0.07177,0.070321,8.462336,185294]}],"C11 · 1 worker":["B268/S345678 · 2c5-w11 · odd · Exhausted",3,{"off":[0.009178,0.007811,10.862592,1774],"cutoff":[0.008988,0.007697,10.73152,2149],"grid":[0.008907,0.007633,10.891264,2159],"scaled":[0.009073,0.00777,10.948608,820],"delayed":[0.008973,0.007657,10.743808,1054],"selective":[0.008851,0.007577,11.034624,805],"projected":[0.008999,0.007644,10.797056,1774],"original":[0.009054,0.007741,10.186752,1774]}],"C3 · 1 worker":["B34578/S01456 · c3-w9 · odd · Exhausted",3,{"off":[0.009225,0.007873,10.788864,43834],"projected":[0.009147,0.007812,10.727424,43834],"original":[0.009968,0.00802,10.28096,43834]}],"E192 · 1 worker":["B36/S245 · 3c8-w18 · even · No return through W = 192",3,{"off":[98.986676,98.837293,24.449024,367579416],"cutoff":[99.985185,99.908491,24.567808,368369887],"grid":[100.305539,100.165658,24.625152,368959911],"scaled":[98.89291,98.747661,24.449024,367579416],"delayed":[141.09441,141.087063,25.260032,563991483],"selective":[109.31521,109.309282,24.465408,361153604],"projected":[99.584725,99.579277,24.49408,367918653],"original":[97.957338,97.831459,24.133632,367579416]}],"H160 · 1 worker":["B36/S23 · 3c7-w12 · asymmetric · No return through W = 160",3,{"off":[67.071777,67.067827,152.076288,511344997],"cutoff":[68.106186,68.101883,151.957504,512227893],"grid":[68.248331,68.244385,152.035328,512869434],"scaled":[71.401172,71.397078,152.154112,131860556],"delayed":[75.146304,75.141976,151.998464,214928004],"selective":[74.092521,74.088299,151.949312,114283097],"projected":[67.075096,67.071067,152.059904,511344997],"original":[64.910968,64.907078,151.687168,511344997]}],"L7 · 1 worker":["B3/S23 · 3c7-w19 · odd · No return through W = 128 · Held out",3,{"off":[3.36144,3.357649,25.427968,24983229],"cutoff":[3.346035,3.342622,25.628672,24990858],"grid":[3.34864,3.344781,25.604096,24995269],"scaled":[3.269397,3.2658,25.51808,6415915],"delayed":[3.103235,3.099565,25.51808,11162542],"selective":[3.323495,3.319537,25.587712,5754597],"projected":[3.308504,3.305114,25.604096,24983229],"original":[3.340146,3.336525,25.31328,24983229]}],"L8 · 1 worker":["B3/S23 · 3c8-w18 · even · No return through W = 128 · Held out",3,{"off":[5.159088,5.154232,19.82464,17590584],"cutoff":[5.230338,5.2254,19.767296,17646994],"grid":[5.283385,5.278198,20.078592,17680428],"scaled":[5.229953,5.225061,19.82464,17590584],"delayed":[8.127593,8.120191,19.759104,29990923],"selective":[5.793796,5.788576,20.176896,16706297],"projected":[5.162773,5.158083,19.832832,17590584],"original":[5.093245,5.088757,19.931136,17590584]}],"O19 · 1 worker":["B36/S245 · 4c9-w19 · odd · No return through W = 120 · Held out",3,{"off":[31.206114,31.20336,26.570752,354589281],"cutoff":[31.915146,31.912397,26.64448,355477383],"grid":[32.486131,32.483409,26.525696,356171864],"scaled":[25.78006,25.777447,25.997312,75477805],"delayed":[23.361652,23.359277,26.034176,124309016],"selective":[25.54069,25.538161,25.935872,68281523],"projected":[31.433816,31.431184,26.50112,354589281],"original":[31.241564,31.237171,26.19392,354589281]}],"C15 · 1 worker":["B34678/S025678 · 2c5-w15 · odd · Ship found · Held out",3,{"off":[0.137846,0.136461,9.265152,715084],"cutoff":[0.193962,0.192582,9.162752,903622],"grid":[0.198134,0.196791,9.220096,922922],"scaled":[0.179813,0.178487,9.404416,314261],"delayed":[0.205904,0.204507,9.203712,437401],"selective":[0.197172,0.195802,9.40032,303670],"projected":[0.137778,0.136409,9.203712,715084],"original":[0.136608,0.135283,9.007104,715084]}],"P422 · 8 workers":["B36/S245 · 2c5-w19 · odd · Ship found",3,{"off":[5.434871,40.504899,32.927744,284545543],"control":[5.211731,39.260966,32.862208,280989569],"cutoff":[5.348672,40.416767,32.907264,283826537],"grid":[5.244582,40.263265,33.677312,285298991],"selective":[7.377472,55.424427,33.28,111370211]}],"N421 · 8 workers":["B36/S245 · 2c5-w19 · odd · No return through W = 421",3,{"off":[5.264155,39.985404,32.677888,280432996],"control":[5.328994,39.61499,32.68608,280432996],"cutoff":[5.23381,39.837272,32.960512,280493697],"grid":[5.277923,39.993646,33.374208,280524007],"selective":[7.499573,55.525318,33.288192,110758839]}],"E192 · 8 workers":["B36/S245 · 3c8-w18 · even · No return through W = 192",3,{"off":[12.898035,97.734952,28.205056,367579416],"control":[12.887794,97.141836,28.372992,367579416],"cutoff":[12.855265,97.914511,28.63104,368369887],"grid":[12.821292,98.542094,29.155328,368959911],"selective":[14.344114,107.522117,28.741632,361153604]}],"H160 · 8 workers":["B36/S23 · 3c7-w12 · asymmetric · No return through W = 160",3,{"off":[8.584369,65.010889,153.473024,511344997],"control":[8.5988,64.980649,153.513984,511344997],"cutoff":[10.240499,65.904549,154.189824,512227893],"grid":[12.279473,66.395514,155.144192,512869434],"selective":[9.721774,72.002072,155.795456,114283097]}],"C13 · 8 workers":["B34678/S025678 · 2c5-w13 · odd · Ship found",3,{"off":[0.05838,0.072584,8.708096,165898],"control":[0.059297,0.071143,8.58112,165488],"cutoff":[0.062068,0.089576,8.58112,234766],"grid":[0.061805,0.086666,8.429568,232879],"selective":[0.064754,0.08995,8.855552,82025]}],"C11 · 8 workers":["B268/S345678 · 2c5-w11 · odd · Exhausted",3,{"off":[0.010496,0.0087,10.776576,1774],"control":[0.010926,0.008637,10.4448,1774],"cutoff":[0.008389,0.008796,10.633216,2149],"grid":[0.008342,0.008653,10.420224,2159],"selective":[0.008425,0.008713,10.903552,805]}],"L7 · 8 workers":["B3/S23 · 3c7-w19 · odd · No return through W = 128 · Held out",3,{"off":[0.621732,3.284805,25.227264,24983229],"control":[0.594404,3.266648,25.305088,24983229],"cutoff":[0.586492,3.249445,25.45664,24990858],"grid":[0.561097,3.23202,25.27232,24995269],"selective":[0.748516,3.356563,26.738688,5754597]}],"L8 · 8 workers":["B3/S23 · 3c8-w18 · even · No return through W = 128 · Held out",3,{"off":[0.974671,5.163737,21.098496,17590584],"control":[0.924874,5.067636,21.315584,17590584],"cutoff":[0.974624,5.151723,21.680128,17646994],"grid":[0.950877,5.140001,21.405696,17680428],"selective":[1.052282,5.687216,21.62688,16706297]}],"O19 · 8 workers":["B36/S245 · 4c9-w19 · odd · No return through W = 120 · Held out",3,{"off":[4.604229,31.290613,29.528064,354589281],"control":[4.704723,31.030785,28.83584,354589281],"cutoff":[4.904107,31.963832,29.618176,355477383],"grid":[4.776566,32.174901,32.530432,356171864],"selective":[4.298907,25.099979,29.63456,68281523]}],"C15 · 8 workers":["B34678/S025678 · 2c5-w15 · odd · Ship found · Held out",3,{"off":[0.08209,0.169424,9.17504,617571],"control":[0.0839,0.176863,8.99072,689677],"cutoff":[0.097754,0.268737,9.17504,810109],"grid":[0.09828,0.221271,9.187328,909091],"selective":[0.104559,0.21068,9.46176,294991]}],"A · Archived job":["B36/S245 · 3c/8 even-20 · h = 1,898 → 1,922 → 1,923",3,{"off":[79.578229,79.431459,52.924416,164997038],"cutoff":[78.921357,78.746437,52.625408,165002490],"grid":[78.904076,78.664735,52.744192,165004453],"scaled":[69.043685,68.828901,53.280768,227369936],"delayed":[77.788507,77.594522,55.681024,310953155],"selective":[73.788774,73.564872,53.194752,222714300],"projected":[79.142787,78.908566,52.924416,165206976]}],"B · Archived job":["B36/S245 · 3c/8 even-20 · h = 1,898 → 1,922 → 1,923",3,{"off":[53.0686,52.90852,42.532864,115766159],"cutoff":[53.534971,53.368618,42.360832,115767955],"grid":[53.622774,53.449778,42.590208,115769432],"scaled":[47.457936,47.322866,42.729472,177162461],"delayed":[55.594563,55.414185,44.09344,269427585],"selective":[50.507616,50.332762,42.745856,173171173],"projected":[54.041927,53.874395,42.500096,116704565]}]},"early":{"A.grid.4":{"off":[599454.0,103.0,3.0,2.07816,51.0,0.0],"cutoff":[599454.0,67.0,10.0,2.47601,41.0,0.0],"grid":[599454.0,48.0,16.0,7.73154,12.0,0.0]},"A.grid.8":{"off":[599454.0,103.0,12.0,3.9278,42.0,0.0],"cutoff":[599454.0,67.0,29.0,3.36255,36.0,0.0],"grid":[599454.0,48.0,48.0,48.0,1.0,0.0]},"A.grid.12":{"off":[599454.0,103.0,15.0,4.58272,37.0,0.0],"cutoff":[599454.0,67.0,31.0,3.75649,34.0,0.0],"grid":[599454.0,48.0,48.0,48.0,1.0,0.0]},"A.grid.16":{"off":[599454.0,103.0,65.0,44.38912,7.0,0.0],"cutoff":[599454.0,67.0,54.0,43.58252,3.0,0.0],"grid":[599454.0,48.0,48.0,48.0,1.0,0.0]},"A.grid.20":{"off":[599454.0,103.0,81.0,68.44516,3.0,0.0],"cutoff":[599454.0,67.0,59.0,50.4382,3.0,0.0],"grid":[599454.0,48.0,48.0,48.0,1.0,0.0]},"A.grid.24":{"off":[599454.0,103.0,103.0,103.0,1.0,0.0],"cutoff":[599454.0,67.0,67.0,67.0,1.0,0.0],"grid":[599454.0,48.0,48.0,48.0,1.0,0.0]},"A.cutoff.4":{"off":[399307.0,73.0,3.0,1.77338,51.0,0.0],"cutoff":[399307.0,26.0,9.0,5.12121,8.0,0.0],"grid":[399307.0,31.0,6.0,4.08936,12.0,0.0]},"A.cutoff.8":{"off":[399307.0,73.0,8.0,2.43667,42.0,0.0],"cutoff":[399307.0,26.0,26.0,26.0,1.0,0.0],"grid":[399307.0,31.0,31.0,31.0,1.0,0.0]},"A.cutoff.12":{"off":[399307.0,73.0,11.0,2.95891,37.0,0.0],"cutoff":[399307.0,26.0,26.0,26.0,1.0,0.0],"grid":[399307.0,31.0,31.0,31.0,1.0,0.0]},"A.cutoff.16":{"off":[399307.0,73.0,46.0,29.77095,7.0,0.0],"cutoff":[399307.0,26.0,26.0,26.0,1.0,0.0],"grid":[399307.0,31.0,31.0,31.0,1.0,0.0]},"A.cutoff.20":{"off":[399307.0,73.0,60.0,50.75238,3.0,0.0],"cutoff":[399307.0,26.0,26.0,26.0,1.0,0.0],"grid":[399307.0,31.0,31.0,31.0,1.0,0.0]},"A.cutoff.24":{"off":[399307.0,73.0,73.0,73.0,1.0,0.0],"cutoff":[399307.0,26.0,26.0,26.0,1.0,0.0],"grid":[399307.0,31.0,31.0,31.0,1.0,0.0]},"A.total.4":{"off":[142723121.0,30303.0,24.0,1.23721,27178.0,8030.0],"cutoff":[142728573.0,30303.0,24.0,1.23721,27178.0,8051.0],"grid":[142730536.0,30303.0,24.0,1.23721,27178.0,8070.0]},"A.total.8":{"off":[142723121.0,30303.0,131.0,1.52919,24454.0,8030.0],"cutoff":[142728573.0,30303.0,131.0,1.52919,24454.0,8051.0],"grid":[142730536.0,30303.0,131.0,1.52919,24454.0,8070.0]},"A.total.12":{"off":[142723121.0,30303.0,474.0,2.31788,19792.0,8030.0],"cutoff":[142728573.0,30303.0,474.0,2.31788,19792.0,8051.0],"grid":[142730536.0,30303.0,474.0,2.31788,19792.0,8070.0]},"A.total.16":{"off":[142723121.0,30303.0,3806.0,63.30368,3090.0,8030.0],"cutoff":[142728573.0,30303.0,3806.0,63.30368,3090.0,8051.0],"grid":[142730536.0,30303.0,3806.0,63.30368,3090.0,8070.0]},"A.total.20":{"off":[142723121.0,30303.0,15627.0,4345.79964,110.0,8030.0],"cutoff":[142728573.0,30303.0,15627.0,4345.79964,110.0,8051.0],"grid":[142730536.0,30303.0,15627.0,4345.79964,110.0,8070.0]},"A.total.24":{"off":[142723121.0,30303.0,30303.0,30303.0,1.0,8030.0],"cutoff":[142728573.0,30303.0,30303.0,30303.0,1.0,8051.0],"grid":[142730536.0,30303.0,30303.0,30303.0,1.0,8070.0]},"B.grid.4":{"off":[761791.0,88.0,4.0,2.02299,51.0,0.0],"cutoff":[761791.0,76.0,12.0,2.22496,50.0,0.0],"grid":[761791.0,48.0,19.0,10.01739,11.0,0.0]},"B.grid.8":{"off":[761791.0,88.0,6.0,2.25116,49.0,0.0],"cutoff":[761791.0,76.0,28.0,2.37891,49.0,0.0],"grid":[761791.0,48.0,48.0,48.0,1.0,0.0]},"B.grid.12":{"off":[761791.0,88.0,17.0,7.06569,22.0,0.0],"cutoff":[761791.0,76.0,36.0,8.54438,22.0,0.0],"grid":[761791.0,48.0,48.0,48.0,1.0,0.0]},"B.grid.16":{"off":[761791.0,88.0,35.0,14.94981,16.0,0.0],"cutoff":[761791.0,76.0,48.0,25.11304,9.0,0.0],"grid":[761791.0,48.0,48.0,48.0,1.0,0.0]},"B.grid.20":{"off":[761791.0,88.0,62.0,39.91753,6.0,0.0],"cutoff":[761791.0,76.0,60.0,40.11111,6.0,0.0],"grid":[761791.0,48.0,48.0,48.0,1.0,0.0]},"B.grid.24":{"off":[761791.0,88.0,88.0,88.0,1.0,0.0],"cutoff":[761791.0,76.0,76.0,76.0,1.0,0.0],"grid":[761791.0,48.0,48.0,48.0,1.0,0.0]},"B.cutoff.4":{"off":[536493.0,69.0,4.0,1.66527,51.0,0.0],"cutoff":[536493.0,27.0,12.0,7.51546,7.0,0.0],"grid":[536493.0,35.0,14.0,6.62162,11.0,0.0]},"B.cutoff.8":{"off":[536493.0,69.0,6.0,1.84178,49.0,0.0],"cutoff":[536493.0,27.0,27.0,27.0,1.0,0.0],"grid":[536493.0,35.0,35.0,35.0,1.0,0.0]},"B.cutoff.12":{"off":[536493.0,69.0,15.0,5.72924,22.0,0.0],"cutoff":[536493.0,27.0,27.0,27.0,1.0,0.0],"grid":[536493.0,35.0,35.0,35.0,1.0,0.0]},"B.cutoff.16":{"off":[536493.0,69.0,31.0,18.38224,9.0,0.0],"cutoff":[536493.0,27.0,27.0,27.0,1.0,0.0],"grid":[536493.0,35.0,35.0,35.0,1.0,0.0]},"B.cutoff.20":{"off":[536493.0,69.0,51.0,33.76596,6.0,0.0],"cutoff":[536493.0,27.0,27.0,27.0,1.0,0.0],"grid":[536493.0,35.0,35.0,35.0,1.0,0.0]},"B.cutoff.24":{"off":[536493.0,69.0,69.0,69.0,1.0,0.0],"cutoff":[536493.0,27.0,27.0,27.0,1.0,0.0],"grid":[536493.0,35.0,35.0,35.0,1.0,0.0]},"B.total.4":{"off":[109183958.0,15054.0,35.0,1.85974,10254.0,0.0],"cutoff":[109185754.0,15054.0,35.0,1.85974,10254.0,0.0],"grid":[109187231.0,15054.0,35.0,1.85974,10254.0,0.0]},"B.total.8":{"off":[109183958.0,15054.0,112.0,6.03945,4004.0,0.0],"cutoff":[109185754.0,15054.0,112.0,6.03945,4004.0,0.0],"grid":[109187231.0,15054.0,112.0,6.03945,4004.0,0.0]},"B.total.12":{"off":[109183958.0,15054.0,511.0,10.80518,3503.0,0.0],"cutoff":[109185754.0,15054.0,511.0,10.80518,3503.0,0.0],"grid":[109187231.0,15054.0,511.0,10.80518,3503.0,0.0]},"B.total.16":{"off":[109183958.0,15054.0,1473.0,39.77027,1740.0,0.0],"cutoff":[109185754.0,15054.0,1473.0,39.77027,1740.0,0.0],"grid":[109187231.0,15054.0,1473.0,39.77027,1740.0,0.0]},"B.total.20":{"off":[109183958.0,15054.0,7448.0,2217.9228,78.0,0.0],"cutoff":[109185754.0,15054.0,7448.0,2217.9228,78.0,0.0],"grid":[109187231.0,15054.0,7448.0,2217.9228,78.0,0.0]},"B.total.24":{"off":[109183958.0,15054.0,15054.0,15054.0,1.0,0.0],"cutoff":[109185754.0,15054.0,15054.0,15054.0,1.0,0.0],"grid":[109187231.0,15054.0,15054.0,15054.0,1.0,0.0]}},"io":{"E20-h1874":{"save plain":[1.097148,1.095623,441.626624,410.174989],"save zstd":[1.574719,1.573166,336.461824,299.387597],"previous plain":[3.100547,3.098983,433.618944,410.185624],"load plain":[0.596168,0.594648,432.664576,410.174989],"partition plain":[1.100331,1.098884,433.750016,410.185624],"load zstd":[0.438879,0.436959,321.82272,299.387597],"partition zstd":[0.805956,0.804516,322.818048,299.398232],"restore plain":[1.269057,1.267587,435.212288,410.174989]},"O25-h28":{"save plain":[2.203585,2.202033,919.740416,825.756122],"save zstd":[2.680158,2.678439,301.412352,206.744058],"previous plain":[6.225816,6.224034,852.262912,825.769],"load plain":[1.261432,1.259919,919.519232,825.756122],"partition plain":[2.187898,2.1862719999999998,852.5824,825.769],"load zstd":[0.332488,0.331057,300.552192,206.744058],"partition zstd":[0.553524,0.552166,233.529344,206.756936],"restore plain":[2.052941,2.0514360000000003,921.014272,825.756122]},"O21-h330":{"save plain":[0.062989,0.061569,68.718592,14.022806],"save zstd":[0.090997,0.089636,66.514944,11.286142],"previous plain":[0.132656,0.13134,45.469696,14.033432],"load plain":[0.04342,0.041918,68.714496,14.022806],"partition plain":[0.05632,0.054996,37.101568,14.033432],"load zstd":[0.040165,0.038775000000000004,65.90464,11.286142],"partition zstd":[0.047663,0.046217,34.492416,11.296768],"restore plain":[0.073691,0.072269,69.070848,14.022806]},"L27-h24":{"save plain":[0.09765,0.09617999999999999,112.96768,21.637323],"save zstd":[0.152565,0.151093,103.288832,11.266171],"previous plain":[0.187761,0.186293,45.080576,21.649232],"load plain":[0.069121,0.06772500000000001,112.787456,21.637323],"partition plain":[0.075206,0.073847,45.24032,21.649232],"load zstd":[0.055045,0.053485,102.428672,11.266171],"partition zstd":[0.048521,0.047157000000000004,34.779136,11.27808],"restore plain":[0.116727,0.11534900000000001,113.250304,21.637323]}},"ranges":{"A.1922":{"absent":[4238,199412062],"both":[19387,153761451],"bound":[3900,29073220],"identical":[1211,0],"lists":[6119,2939835]},"A.1923":{"absent":[40,5965986],"both":[117,2435838],"bound":[83,1335755],"identical":[17918,0],"lists":[18975,7277322]},"B.1922":{"absent":[2455,137417533],"both":[9876,90415685],"bound":[1583,12957696],"identical":[519,0],"lists":[3229,1646263]},"B.1923":{"absent":[19,5091191],"both":[68,1962021],"bound":[31,2245050],"identical":[5884,0],"lists":[10601,4930239]}},"activation":{"E20-h1874":{"auto":{"off plain":[0.063657,0.062262,36.851712,42328,18793,35662,0,0],"off zstd":[0.076676,0.075196,35.168256,42328,18793,35662,0,0],"intersect plain":[0.10326,0.10185,36.900864,40666,18793,35626,0,8254],"intersect zstd":[0.111079,0.109683,35.233792,40666,18793,35626,0,8254]},"scaled":{"off plain":[0.064606,0.063168,36.82304,42328,18793,35662,0,0],"off zstd":[0.069981,0.06855599999999999,35.078144,42328,18793,35662,0,0],"intersect plain":[0.105556,0.10416099999999999,36.933632,40666,18793,35626,0,8254],"intersect zstd":[0.113141,0.11174600000000001,34.906112,40666,18793,35626,0,8254]},"selective":{"off plain":[0.068933,0.067522,36.913152,42328,18793,35541,0,0],"off zstd":[0.074561,0.073127,35.209216,42328,18793,35541,0,0],"intersect plain":[0.11465,0.11326800000000001,37.19168,40197,18793,35501,0,9748],"intersect zstd":[0.122087,0.120697,35.418112,40197,18793,35501,0,9748]}},"O25-h28":{"auto":{"off plain":[0.055349,0.053975999999999996,92.942336,22884,6313,18978,0,0],"off zstd":[0.058966,0.057589,92.553216,22884,6313,18978,0,0],"intersect plain":[0.065046,0.06348899999999999,93.052928,21337,6313,18978,0,3071],"intersect zstd":[0.069685,0.068254,92.565504,21337,6313,18978,0,3071]},"scaled":{"off plain":[0.067975,0.06652,92.831744,22884,6313,16573,0,0],"off zstd":[0.071614,0.070185,92.741632,22884,6313,16573,0,0],"intersect plain":[0.095503,0.094068,92.884992,19421,6313,16411,0,8460],"intersect zstd":[0.098593,0.097177,92.643328,19421,6313,16411,0,8460]},"selective":{"off plain":[0.071874,0.070498,92.946432,22884,6313,16528,0,0],"off zstd":[0.075175,0.073757,92.59008,22884,6313,16528,0,0],"intersect plain":[0.103258,0.101795,92.762112,19086,6313,16274,0,10054],"intersect zstd":[0.107787,0.106393,92.602368,19086,6313,16274,0,10054]}},"O21-h330":{"auto":{"off plain":[0.035281,0.033907,55.435264,5399,2568,4791,0,0],"off zstd":[0.037225,0.035834,55.99232,5399,2568,4791,0,0],"intersect plain":[0.050248,0.048713,55.25504,5355,2568,4781,0,618],"intersect zstd":[0.052197,0.050767,55.963648,5355,2568,4781,0,618]},"scaled":{"off plain":[0.032261,0.030837,55.349248,5399,2568,4891,0,0],"off zstd":[0.034295,0.032855,55.599104,5399,2568,4891,0,0],"intersect plain":[0.040152,0.038772,55.304192,5387,2568,4886,0,240],"intersect zstd":[0.041687,0.040048,55.640064,5387,2568,4886,0,240]},"selective":{"off plain":[0.032995,0.031544,55.52128,5399,2568,4883,0,0],"off zstd":[0.034385,0.032965999999999995,56.086528,5399,2568,4883,0,0],"intersect plain":[0.041711,0.040295,55.5008,5330,2568,4878,0,341],"intersect zstd":[0.043981,0.042603,55.95136,5330,2568,4878,0,341]}},"L27-h24":{"auto":{"off plain":[0.076166,0.074826,94.396416,26427,2025,18658,0,0],"off zstd":[0.080353,0.07894,92.893184,26427,2025,18658,0,0],"intersect plain":[0.081539,0.08011700000000001,94.117888,23128,2025,18658,0,7128],"intersect zstd":[0.086556,0.085143,92.803072,23128,2025,18658,0,7128]},"scaled":{"off plain":[0.087984,0.086563,93.945856,26427,2025,15779,0,0],"off zstd":[0.092334,0.090956,92.864512,26427,2025,15779,0,0],"intersect plain":[0.098175,0.096752,93.978624,22735,2025,15736,0,8204],"intersect zstd":[0.102714,0.10128100000000001,92.557312,22735,2025,15736,0,8204]},"selective":{"off plain":[0.093842,0.092405,94.04416,26427,2025,15610,0,0],"off zstd":[0.098238,0.09679600000000001,92.971008,26427,2025,15610,0,0],"intersect plain":[0.106734,0.105337,93.986816,22308,2025,15412,0,10044],"intersect zstd":[0.110904,0.10946199999999999,92.852224,22308,2025,15412,0,10044]}}}};
+const get = id => document.getElementById(id);
+const fmt = (n,d=0) => n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const labels = {off:"Chronological",control:"FIFO control",grid:"Grid",cutoff:"Cutoff",original:"Original solver",
+  projected:"Projected",selective:"Selective",delayed:"Delayed",scaled:"Scaled",zstd:"Zstandard","selective-zstd":"Selective + Zstd"};
+const fields = ["Elapsed seconds","CPU seconds","Peak resident MB"];
+const archives=Object.keys(data.io);
+const state = {search:[Object.keys(data.search)[0],fields[0]],early:["A","Grid budget","8"],
+  ranges:["Both","Histories","1923"],io:[archives[0],fields[0]],activation:[archives[0],fields[0],"auto"]};
+const screens = {
+  search:[["Search",Object.keys(data.search)],["Measure",[...fields,"Choices"]]],
+  early:[["Archived job",["A","B"]],["Stop at",["Cutoff budget","Grid budget","End of job"]],["Rows in prefix",["4","8","12","16","20","24"]]],
+  ranges:[["Archived job",["Both","A","B"]],["Measure",["Histories","Prefixes checked"]],["Cut",["1922","1923"]]],
+  io:[["Archive",archives],["Measure",[...fields,"File MB"]]],
+  activation:[["Archive",archives],["Measure",[...fields,"Choices"]],["Pair policy",["auto","scaled","selective"]]]
+};
+function element(tag,cls,text){
+  const item=document.createElement(tag);
+  if(cls) item.className=cls;
+  if(text!==undefined) item.textContent=text;
+  return item;
+}
+function bars(rows,decimals){
+  const max=Math.max(...rows.map(row=>row[1]));
+  get("plot").replaceChildren();
+  for(const [label,value,alternate] of rows){
+    const bar=element("div",alternate?"bar alternate":"bar");
+    const track=element("div","track"),fill=element("div","fill");
+    fill.style.width=(max?100*value/max:0)+"%";
+    track.append(fill);
+    bar.append(element("span","",label),track,element("span","value",fmt(value,decimals)));
+    get("plot").append(bar);
+  }
+}
+function draw(tab){
+  const [key,metric,h]=state[tab];
+  const field=screens[tab][1][1].indexOf(metric);
+  const digits=[3,3,1,tab==="io"?2:0][field];
+  let title,description,note;
+  if(tab==="search"){
+    const [detail,count,results]=data.search[key];
+    title=detail;
+    const reference=results.off?"off":"control";
+    const rows=Object.keys(results).map(mode=>[labels[mode],results[mode][field],mode===reference]);
+    bars(rows,digits);
+    const smallest=Math.min(...rows.map(row=>row[1]));
+    const best=rows.filter(row=>row[1]===smallest).map(row=>row[0]);
+    description=metric+" · "+best.join(", ")+(best.length===1?" has":" share")+" the lowest measured value. The rust bar marks the "+labels[reference].toLowerCase()+" comparison.";
+    note=count===1?"One run per setting. Small differences may reflect background load or scheduling.":
+      "Three runs per setting. Times and choices show medians. Memory shows the largest observed peak.";
+    if(key.includes("Archived")) note+=" Each run includes the saved cut and its continuation.";
+    if(results.grid) note+=" Grid and cutoff include the chronological remainder.";
+  }else if(tab==="early"){
+    const cap=["cutoff","grid","total"][field];
+    const results=data.early[[key,cap,h].join(".")],rows=[];
+    const modes=["off","cutoff","grid"];
+    for(const m of modes) rows.push([labels[m]+" hits",results[m][1]],[labels[m]+" families",results[m][2],true]);
+    bars(rows,0);
+    const budgets=modes.map(m=>fmt(results[m][0]));
+    title=(cap==="total"?"Complete job "+key:"Job "+key+" · "+budgets[0]+" choices")+" · "+h+"-row families";
+    description="The largest family contributed "+modes.map(m=>fmt(results[m][4])+" "+labels[m].toLowerCase()+(results[m][4]===1?" hit":" hits")).join(", ")+".";
+    description+=" Effective family counts in chart order are "+modes.map(m=>fmt(results[m][3],2)).join(", ")+".";
+    note="A hit confirms a 40-row probe. Families count distinct prefixes with at least one hit. The budget includes generation and probing. Pricing is timed separately.";
+    if(cap==="total") note+=" Total choices in chart order are "+budgets.join(", ")+".";
+    if(key==="A") note+=cap==="total"?" The known ship ranks "+modes.map(m=>fmt(results[m][5])).join(", ")+" among hits in chart order.":" The known ship has yet to appear.";
+  }else if(tab==="ranges"){
+    const jobs=key==="Both"?["A","B"]:[key];
+    const kinds=["identical","absent","lists","bound","both"];
+    const names=["Identical","Missing in some","Lists differ","Bounds differ","Both differ"];
+    const total=(kind,i)=>jobs.reduce((sum,j)=>sum+data.ranges[j+"."+h][kind][i],0);
+    bars(kinds.map((k,i)=>[names[i],total(k,field),k==="absent"]),0);
+    const changed=kinds.slice(1).reduce((n,k)=>n+total(k,0),0);
+    title=(key==="Both"?"Jobs A and B":"Job "+key)+" · h = "+fmt(+h)+" · "+metric;
+    description="All seven policies agreed on the continuations to height 1,980. The independent check examined "+fmt(changed)+" histories with differences, including "+fmt(total("absent",0))+" missing from at least one queue.";
+    note="For missing histories the test removed all restrictions. For a shared history it looked for a continuation admitted by only some saved lists and bounds. Identical records need no search. A shared omission would be invisible to this check.";
+  }else if(tab==="activation"){
+    const r=data.activation[key][h];
+    const order=["off plain","off zstd","intersect plain","intersect zstd"];
+    const names=["Plain","Zstandard","Replay plain","Replay Zstandard"];
+    const base=r[order[0]], replay=r[order[2]];
+    bars(order.map((name,i)=>[names[i],r[name][field],i>=2]),digits);
+    title=key+" · "+metric+" · "+fmt(base[4])+" input records";
+    description="Replay removed "+fmt(replay[7])+" list entries and refuted "+fmt(replay[6])+" jobs. The next cut held "+fmt(replay[5])+" records with replay and "+fmt(base[5])+" without it.";
+    note="Rust marks replay followed by intersection with the saved lists. Each run reloads the same partition and advances one chronological row without a probe. Times and choices show medians of three runs. Memory shows the largest peak.";
+  }else{
+    const r=data.io[key];
+    const order=["save plain","save zstd","load plain","load zstd","previous plain","partition plain","partition zstd","restore plain"];
+    const names=["Save plain","Save Zstandard","Load plain","Load Zstandard","Old partitioner","Split plain","Split Zstandard","Restore plain"];
+    bars(order.map((key,i)=>[names[i],r[key][field],key.endsWith("zstd")]),digits);
+    title=key+" · "+metric;
+    description="Zstandard reduces the saved size by "+fmt(100*(1-r["save zstd"][3]/r["save plain"][3]),1)+"%. The restored file matched every byte of the normalized plain checkpoint.";
+    note="Rust marks compressed saves, loads and splits. Splitting writes four children. Loading may leave blocks compressed. Restoring decodes and writes the entire file. Times show medians of three runs and memory shows the highest peak.";
+  }
+  get("detail").textContent=title;
+  get("readout").textContent=description;
+  get("note").textContent=note;
+}
+function view(){
+  const id=location.hash.slice(1);
+  const tab=Object.hasOwn(screens,id)?id:"search";
+  for(const link of document.querySelectorAll("nav a")){
+    if(link.hash==="#"+tab) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  }
+  get("controls").replaceChildren();
+  screens[tab].forEach(([label,options],i)=>{
+    const wrap=element("label","",label),select=element("select");
+    options.forEach(value=>select.add(new Option(value,value)));
+    select.value=state[tab][i];
+    select.addEventListener("change",()=>{state[tab][i]=select.value;draw(tab)});
+    wrap.append(select);
+    get("controls").append(wrap);
+  });
+  draw(tab);
+}
+addEventListener("hashchange",view);
+view();
+</script>
+</html>

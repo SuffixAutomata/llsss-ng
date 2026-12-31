@@ -99,8 +99,11 @@ Here is a small period-9 test that returns at W = 82.
   --symmetry odd 2c9-w7 --return-by 82 --partials none --partial-output p9.rle
 ```
 
-See [frontier options and correctness](ADAPTIVE_SEARCH.md#breadth-first-frontier)
-and [measurements](experiments/frontier/search-results/engine/README.md).
+See [frontier options and correctness](ADAPTIVE_SEARCH.md#breadth-first-frontier),
+[engine measurements](experiments/frontier/search-results/engine/README.md)
+and the [live scheduling and storage experiments](experiments/frontier/live/README.md).
+The experiments are opt-in. Independent Zstandard blocks require a
+build with `-DRLIFE_ZSTD=ON` and `--frontier-storage zstd` at runtime.
 
 ## Width and symmetry
 

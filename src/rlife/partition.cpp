@@ -213,7 +213,8 @@ public:
     inspection_options.worker_count = 1;
     inspection_options.inspection_only = true;
     inspection_options.explicitly_set = {"save", "threads"};
-    auto source = std::make_unique<Solver>(std::move(inspection_options));
+    FrontierImage image;
+    auto source = std::make_unique<Solver>(std::move(inspection_options), &image);
     if(source->exhausted_ || source->slices_.empty() || source->options_.partition_constraint.has_value())
       throw std::runtime_error("cannot partition an exhausted or pending-partition checkpoint");
 
@@ -280,6 +281,10 @@ public:
     const auto source_height = source->height_;
     const auto inherited_partial_output = source->options_.partial_output;
     const auto inherited_stats_output = source->options_.stats_output;
+    const bool frontier = !image.metadata.empty();
+    decltype(image.blocks) blocks;
+    if(frontier)
+      blocks.swap(source->row_jobs_);
     source.reset();
 
     preflight_outputs(source_path, output_directory, specs, source_height, config.materialize, config.force, rows);
@@ -328,13 +333,22 @@ public:
       ensure_not_source_output(child.stats_output, "slice-stats output", source_path);
       ensure_not_source_output(child.status_output, "status output", source_path);
       std::cout << "materializing partition " << child.search_name << '\n';
-      Solver solver(std::move(child));
+      if(frontier) {
+        // Specs partition the original ordinal range. Move each block
+        // at most once. The on-disk parent remains intact on interruption.
+        const auto begin = blocks.begin()+spec.constraint.first_leaf;
+        const auto end = blocks.begin()+spec.constraint.past_leaf;
+        image.blocks.assign(std::make_move_iterator(begin), std::make_move_iterator(end));
+      }
+      Solver solver(std::move(child), frontier ? &image : nullptr);
       if(rows) {
         if(solver.loaded_checkpoint_fingerprint_ != spec.constraint.source)
           throw std::runtime_error("row checkpoint changed during partitioning");
-        auto& jobs = solver.row_jobs_;
-        jobs.resize(spec.constraint.past_leaf);
-        jobs.erase(jobs.begin(), jobs.begin() + spec.constraint.first_leaf);
+        if(!frontier) {
+          auto& jobs = solver.row_jobs_;
+          jobs.resize(spec.constraint.past_leaf);
+          jobs.erase(jobs.begin(), jobs.begin() + spec.constraint.first_leaf);
+        }
         // The parent owns its historical counters. Each child counts
         // only its own work, making the totals additive.
         solver.row_choices_ = solver.row_kept_ = solver.deepest_prefix_ = 0;

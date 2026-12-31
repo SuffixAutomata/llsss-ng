@@ -2,6 +2,15 @@
 #include "frontier_band.hpp"
 #include "frontier_order.hpp"
 #include "frontier_pairs.hpp"
+#include "frontier_pass.hpp"
+#ifdef RLIFE_FRONTIER_TRIALS
+#include "trial_log.hpp"
+#endif
+#ifdef RLIFE_FRONTIER_FAULTS
+#include "frontier_faults.hpp"
+#else
+#define RLIFE_FRONTIER_INTERRUPT(point) ((void)0)
+#endif
 #if defined(RLIFE_VALLEY) || defined(RLIFE_FRONTIER_WINDOWS)
 #include "lineage.hpp"
 #include "window_stats.hpp"
@@ -15,6 +24,9 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using Block = std::vector<Word>;
 using Queue = std::vector<Block>;
+constexpr unsigned handoff_batch = 32, handoff_backlog = 128, idle_batches = 8;
+constexpr unsigned block_limit = 256;
+constexpr Word handoff_interval = 65536;
 template <class Row> using Lists = std::array<std::vector<Row>, Order::max_period>;
 template <class Row> using Views = std::array<const std::vector<Row>*, Order::max_period>;
 
@@ -61,7 +73,7 @@ struct QueueLayout {
 };
 
 template <class Row> struct Bound {
-  std::array<Row, FrontierOptions::max_probe> rows;
+  std::array<Row, FrontierOptions::max_probe> rows{};
   unsigned length = 0;
 };
 
@@ -224,7 +236,8 @@ struct Input {
       list.resize(len);
       copy(list.data(), len);
       if(validate)
-        check(list.back() < values && std::is_sorted(list.begin(), list.end()));
+        check(list.back() < values &&
+              std::adjacent_find(list.begin(), list.end(), std::greater_equal<>()) == list.end());
     }
     pos += (n + per-1) / per;
     return shared;
@@ -268,6 +281,10 @@ public:
 
 struct Totals {
   Counts stats;
+  PassCounts priority;
+  JoinCounts decisions;
+  Word postponed = 0, ranges = 0, forwarded = 0;
+  Word rebuilt = 0, refuted = 0, removed = 0, rebuild_ns = 0;
   Word bands = 0, overflows = 0, empty = 0, paths = 0;
   std::uint64_t probes = 0, rejected = 0, capped = 0, duplicates = 0, generated = 0, reused = 0, skipped = 0;
 };
@@ -293,10 +310,13 @@ template <class Row> struct Round {
   std::mutex lock;
   std::vector<Row> solution;
   std::atomic<bool> stopped{false};
+  std::atomic<bool> crowded{false};
+  std::atomic<bool> idle{false};
   std::size_t record_depth, height = 0, cut = 0, horizon = 0;
   unsigned group = 1;
   unsigned values;
   bool validate = false;
+  std::size_t rebuild_through = 0;
 
   Round(const Options& o, const Order& ord, unsigned bits, std::size_t last, const FrontierRecord& cb)
       : options(o), order(ord), end(last), record(cb), plans(ord, last), layout(ord), cuts(ord),
@@ -340,7 +360,7 @@ template <class Row> struct Round {
     return true;
   }
 
-  // Even with no cache an unbounded search must terminate on a cycle.
+  // Reject this particular loop even with no shared window cache.
   // Every queue entry has only necessary domain restrictions. Deleting
   // a cycle after the initial activity gives a shorter valid witness.
   bool redundant(Worker<Row>& w) {
@@ -377,8 +397,15 @@ template <unsigned Words> class Expansion {
   std::array<WideSupport, (Words > 512 ? Order::max_period : 0)> support;
   std::vector<LowerRowsFor<Row>> links;
   Word budget = 0, split_at = 0;
+  bool release_ranges = false;
   std::size_t origin = 0;
   unsigned proof = 0;
+  PriorityPass pass;
+  FrontierStorage codec;
+  Block restored;
+#ifdef RLIFE_FRONTIER_TRIALS
+  TrialLog log;
+#endif
 
   bool unprobed_cut(std::size_t h) const {
     return h+1 == r.cut && r.cut == r.horizon && r.end-h > 5U*p;
@@ -388,8 +415,8 @@ template <unsigned Words> class Expansion {
     if(links.empty()) {
       if constexpr(Words > 512)
         return cycle.extend(t, h % p, r.end - h, state, child, x, nullptr,
-                            unprobed_cut(h) ? list_limit : 0, support.data());
-      return cycle.extend(t, h % p, r.end - h, state, child, x);
+                            unprobed_cut(h) ? list_limit : 0, support.data(), &w.decisions);
+      return cycle.extend(t, h % p, r.end - h, state, child, x, nullptr, 0, nullptr, &w.decisions);
     }
     const auto depth = h - origin;
     const auto* incoming = depth >= static_cast<unsigned>(k) ? &links[depth-k] : nullptr;
@@ -436,12 +463,62 @@ template <unsigned Words> class Expansion {
     }
   }
 
-  // At a wide contiguous cut a single row can have thousands of
-  // expensive candidates. Hand off disjoint ranges of the untried
+  // The same generator and ending tests run in both traversals. Stop
+  // the turn at the first untried edge, even after a successful probe.
+  // Keep this receipt local until the chronological traversal catches
+  // up. A block rewind cancels receipts, outputs and donations together.
+  bool endpoint(std::size_t h, int blank, bool matching) requires (Words <= 512) {
+    const auto* first = w.path.data()+origin;
+    auto tail = [&](bool equal) {
+      return h == r.cut ? trial(h, blank, equal) : walk<false>(h, blank, equal);
+    };
+    if(pass.selecting) {
+      ++w.priority.turns;
+      pass.begin(first, w.stats.choices + r.options.frontier.turn);
+#ifdef RLIFE_FRONTIER_TRIALS
+      log.write(w, origin, TrialEvent::Begin, true, 0);
+#endif
+#ifdef RLIFE_FRONTIER_FAULTS
+      const auto previous_hits = w.priority.hits;
+#endif
+      tail(matching);
+      pass.limit = 0;
+      if(pass.handled.back().length)
+        ++w.priority.cursors;
+#ifdef RLIFE_FRONTIER_FAULTS
+      if(w.priority.hits != previous_hits && pass.handled.back().length) {
+        RLIFE_FRONTIER_INTERRUPT("cursor");
+        if(r.pause())
+          return true;
+      }
+#endif
+      return r.stopped.load(std::memory_order_relaxed);
+    }
+    const auto* receipt = pass.match(first);
+    if(!receipt)
+      return tail(matching);
+    if(!receipt->length)
+      return false;
+    // The original bound can extend through this trial into its probe.
+    // A shorter matching cursor must not undo any part of that proof.
+    auto& bound = w.bound;
+    if(matching && bound.length >= receipt->length &&
+       std::equal(receipt->rows.begin(), receipt->rows.begin()+receipt->length, bound.rows.begin()))
+      return tail(true);
+    const auto saved = bound;
+    bound.length = receipt->length;
+    std::copy_n(receipt->rows.begin(), bound.length, bound.rows.begin());
+    const bool stop = tail(true);
+    bound = saved;
+    return stop;
+  }
+
+  // At a contiguous cut a single row can have thousands of expensive
+  // candidates. Hand off disjoint ranges of the untried
   // first list. The range stays explicit until the row is chosen.
   // No window is entered into the cache until the entire round has
   // advanced past this cut. A gap or a probe must finish locally.
-  void give_siblings(std::size_t h, const State& state, bool matching) requires (Words > 512) {
+  void give_siblings(std::size_t h, const State& state, bool matching) {
     const int root = h % p;
     const auto& list = *state.lists[root];
     auto views = state.lists;
@@ -449,7 +526,8 @@ template <unsigned Words> class Expansion {
     views[root] = &range;
     const auto used = h-origin;
     const unsigned left = matching ? w.bound.length-used : 0;
-    constexpr unsigned group = std::min(list_limit, wide_trials<Words>);
+    // Narrow jobs can encode the entire remaining first list explicitly.
+    constexpr unsigned group = Words <= 512 ? (1U << 15) : std::min(list_limit, wide_trials<Words>);
     for(auto pos = state.position; pos < list.size(); pos += group) {
       range.assign(list.begin()+pos, list.begin()+std::min(pos+group, list.size()));
       w.donated.template append<row_bits<Words>>(w.path.data(), h, views, r.layout, 1, left,
@@ -457,18 +535,64 @@ template <unsigned Words> class Expansion {
     }
   }
 
+  bool can_donate(std::size_t next, bool matching) const {
+    if constexpr(Words <= 512) {
+      if(next+4 > r.cut)
+        return false;
+      if(!pass.handled.empty()) {
+        const auto level = next-origin;
+        if(level < PriorityPass::depth)
+          return !pass.overlaps(w.path.data()+origin, level);
+        // A temporary turn cursor must be consumed locally. An ordinary
+        // donated block may ignore a saved proof after a change of order.
+        return !matching || level >= w.bound.length;
+      }
+    }
+    return true;
+  }
+
   template <bool probe>
   bool advance(std::size_t next, int blank, bool matching) {
+    if constexpr(!probe && Words <= 512) {
+      if(next-origin == PriorityPass::depth) {
+#ifdef RLIFE_FRONTIER_TRIALS
+        const bool stop = endpoint(next, blank, matching);
+        log.write(w, origin, TrialEvent::Prefix, pass.selecting, 0);
+        return stop;
+#else
+        if(pass.selecting || !pass.handled.empty())
+          return endpoint(next, blank, matching);
+#endif
+      }
+    }
     if(next < (probe ? r.horizon : r.cut)) {
       if constexpr(!probe) {
         // A slow subtree can monopolize a worker for the rest of a
         // round. Return its remaining disjoint branches to the queue
         // as soon as they have a clean cut. Keep the original goal.
-        if(w.stats.choices >= split_at && (Words > 512 || next+4 <= r.cut)) {
+        const bool batched = r.options.frontier.pass != FrontierPass::Off;
+        if(w.stats.choices >= split_at && batched) {
+          // Keep a private limit until workers start to go idle. Then
+          // close this record using whole untried ranges on the way up.
+#ifndef RLIFE_FRONTIER_FIXED_BATCH
+          release_ranges = release_ranges || r.idle.load(std::memory_order_relaxed);
+#endif
+          if(w.donated.count >= (release_ranges ? idle_batches : 1U)*handoff_batch*r.group ||
+             r.crowded.load(std::memory_order_relaxed)) {
+            ++w.postponed;
+            release_ranges = false;
+            split_at = w.stats.choices + handoff_interval;
+          }
+        }
+        if(w.stats.choices >= split_at && can_donate(next, matching)) {
           const auto used = next-origin;
           const unsigned left = matching && used < w.bound.length ? w.bound.length-used : 0;
           w.donated.template append<row_bits<Words>>(w.path.data(), next, stack[used].lists, r.layout, 1, left,
                            left ? w.bound.rows.data()+used : nullptr);
+          // A pass can expose a very wide set of unrelated small tails.
+          // After one batch, do more local work before opening another.
+          if(batched && !release_ranges && w.donated.count%handoff_batch == 0)
+            split_at = w.stats.choices + handoff_interval;
           return false;
         }
       }
@@ -478,21 +602,49 @@ template <unsigned Words> class Expansion {
       remember(r.horizon);
       return true;
     } else {
-      ++w.generated;
-      budget = 8192;
-      proof = 0;
-      if(r.horizon > r.cut && !walk<true>(next, blank, matching)) {
-        ++w.rejected;
-      } else if(r.stopped.load(std::memory_order_relaxed)) {
-        return true;
-      } else if(!r.redundant(w)) {
-        // With probing, most generated paths are already dead. Only
-        // compare windows that might actually consume a queue entry.
-        const auto& child = stack[next-origin];
-        w.out.template append<row_bits<Words>, true>(w.path.data(), next, child.lists, r.layout, r.group, proof);
-      }
-      return false;
+      return trial(next, blank, matching);
     }
+  }
+
+  bool trial(std::size_t next, int blank, bool matching) {
+    ++w.generated;
+    budget = 8192;
+    proof = 0;
+    const auto capped = w.capped;
+#ifdef RLIFE_FRONTIER_TRIALS
+    const auto before = w.probes;
+#endif
+    const bool rejected = r.horizon > r.cut && !walk<true>(next, blank, matching);
+#ifdef RLIFE_FRONTIER_TRIALS
+    log.write(w, origin, rejected ? TrialEvent::Rejected :
+              pass.limit && pass.handled.back().length ? TrialEvent::Retry :
+              w.capped != capped ? TrialEvent::Capped : TrialEvent::Confirmed, pass.selecting, w.probes-before);
+#endif
+    if(rejected) {
+      ++w.rejected;
+    } else if(r.stopped.load(std::memory_order_relaxed)) {
+      return true;
+    } else {
+      if(pass.limit) {
+        if(pass.handled.back().length) {
+          // An interrupted probe has no verdict. Reassign the trial
+          // including its original probe budget to the exact drain.
+          ++w.priority.retries;
+          return true;
+        }
+        if(r.horizon > r.cut && capped == w.capped) {
+          ++w.priority.hits;
+          pass.limit = w.stats.choices;
+        }
+      }
+      if(r.redundant(w))
+        return false;
+      // With probing, most generated paths are already dead. Only
+      // compare windows that might actually consume a queue entry.
+      const auto& child = stack[next-origin];
+      w.out.template append<row_bits<Words>, true>(w.path.data(), next, child.lists, r.layout, r.group, proof);
+    }
+    return false;
   }
 
   // A complete period can be chosen by a closed path in a small
@@ -581,10 +733,30 @@ template <unsigned Words> class Expansion {
         ++state.position;
       w.skipped += state.position;
     }
+    const auto level = h-origin;
+    if constexpr(!probe && Words <= 512)
+      if(pass.selecting && level < PriorityPass::depth &&
+         !pass.prepare(level, cycle.table, t, p, k, root, state, r.options.frontier, w.priority,
+                       [&] { return r.pause(); }))
+        return true;
     for(;;) {
+      if constexpr(!probe && Words <= 512)
+        if(pass.selecting && level < PriorityPass::depth && !pass.select(level, state.position))
+          return false;
       if constexpr(Words > 512 && !probe) {
         if(w.stats.choices >= split_at && !pending && !state.offset) {
           give_siblings(h, state, matching);
+          return false;
+        }
+      } else if constexpr(!probe) {
+        // Do not re-admit the same root to the priority pass. No
+        // pending receipt or temporary cursor may cross the handoff.
+        if(release_ranges && level && !pending && !state.offset &&
+           w.donated.count < idle_batches*handoff_batch*r.group && can_donate(h, matching)) {
+          if(state.position < state.lists[root]->size()) {
+            give_siblings(h, state, matching);
+            ++w.ranges;
+          }
           return false;
         }
       }
@@ -609,8 +781,20 @@ template <unsigned Words> class Expansion {
           remember(h+1);
           return true;
         }
-        ++w.probes;
       }
+      if constexpr(Words <= 512) {
+        if(pass.limit && w.stats.choices >= pass.limit) {
+          if constexpr(probe) {
+            pass.defer(w.path.data()+origin, r.cut-origin);
+          } else {
+            *t = x;
+            pass.defer(w.path.data()+origin, level+1);
+          }
+          return true;
+        }
+      }
+      if constexpr(probe)
+        ++w.probes;
       if((++w.stats.choices & (Words > 512 ? 15U : 4095U)) == 0 && r.pause())
         return true;
       if(pending && !links.empty())
@@ -670,7 +854,12 @@ public:
       return;
     const auto mark = w.out.mark(), pending = w.donated.mark();
     const Totals saved = w;
-    process(block);
+    if(FrontierStorage::packed(block)) {
+      FrontierStorage::unpack(block, restored);
+      process(restored);
+    } else {
+      process(block);
+    }
     if(r.stopped.load(std::memory_order_relaxed)) {
       std::lock_guard guard(r.lock);
       if(r.solution.empty()) {
@@ -680,17 +869,78 @@ public:
         return;
       }
     }
+    if(r.options.frontier.compressed) {
+      // Only seal blocks after the input committed. Until then rewind()
+      // may still need the former literal tail of the previous block.
+      auto i = mark.blocks - (mark.blocks && mark.last_count < r.group);
+      for(; i < w.out.blocks.size(); ++i)
+        if(w.out.blocks[i][1] >= r.group)
+          codec.pack(w.out.blocks[i]);
+      for(auto& b : w.donated.blocks)
+        codec.pack(b);
+    }
     Block{}.swap(block);
   }
 
 private:
+  // At h-d all d explicit rows are known today. Start with *all* of
+  // those singletons, then replay the ordinary necessary tests. The
+  // result is a filter, never an ownership claim. Keep the old lists
+  // and the lexical cursor as independent restrictions.
+  bool rebuild(std::size_t h) requires (Words <= 512) {
+    const int d = p-k;
+    auto& start = stack[0].storage;
+    for(auto& list : start)
+      list.clear();
+    for(int i = 0; i < d; ++i)
+      start[(h-d+i)%p].push_back(w.path[h-d+i]);
+    cycle.load(stack[0], start);
+    for(int i = 0; i < d; ++i) {
+      auto* t = w.path.data()+h-d+i;
+      if(i == d/2)
+        RLIFE_FRONTIER_INTERRUPT("replay");
+      ++w.stats.replays;
+      if(!cycle.extend(t, (h-d+i)%p, SIZE_MAX, stack[i], stack[i+1], *t))
+        return false;
+    }
+    auto& kept = stack[0].temp;
+    for(int i = 0; i < d; ++i) {
+      const auto slot = (h+i)%p;
+      auto& old = w.data[slot];
+      const auto& fresh = *stack[d].lists[slot];
+      kept.clear();
+      std::set_intersection(old.begin(), old.end(), fresh.begin(), fresh.end(), std::back_inserter(kept));
+      w.removed += old.size()-kept.size();
+      if(kept.empty())
+        return false;
+      old.swap(kept);
+    }
+    return true;
+  }
+
+  bool prioritize(const State& state) const {
+    const auto& f = r.options.frontier;
+    if(f.pass == FrontierPass::Off || f.pass == FrontierPass::Control || origin != r.height ||
+       origin < 3U*p || r.cut-origin < PriorityPass::depth)
+      return false;
+    Word product = 1;
+    for(int j = 0; j < p-k; ++j) {
+      product *= state.lists[(origin+j)%p]->size();
+      if(product >= f.min_product)
+        return true;
+    }
+    return false;
+  }
+
   void process(const Block& block) {
     if(r.pause())
       return;
     const auto h = origin = block[0];
     w.path.resize(r.horizon + SeedPlans::layers * p);
-    if(stack.size() <= r.horizon - h)
-      stack.resize(r.horizon - h + 1);
+    const bool reconstruct = h <= r.rebuild_through && h >= 3U*p;
+    const auto frames = std::max<std::size_t>(r.horizon-h, reconstruct ? p-k : 0);
+    if(stack.size() <= frames)
+      stack.resize(frames + 1);
     auto& state = stack[0];
     Input in{block};
     ++w.stats.jobs;
@@ -705,6 +955,39 @@ private:
           throw std::logic_error("frontier prefix violates an evolution equation");
       }
 #endif
+      if constexpr(Words <= 512) {
+#if !defined(RLIFE_FRONTIER_FIXED_BATCH) && !defined(RLIFE_FRONTIER_KEEP_BLOCKS)
+        // The whole block commits at once. After a costly record, let
+        // the next worker start on its unopened neighbors immediately.
+        // Decode each delta before handing off the full prefix, lists
+        // and bound. These owners have had no replay or priority pass
+        // yet. A singleton can never forward itself.
+        if(i && w.donated.count >= handoff_batch && block[1]-i <= block_limit &&
+           r.options.frontier.pass != FrontierPass::Off) {
+          cycle.load(state, w.data);
+          w.donated.template append<row_bits<Words>>(w.path.data(), h, state.lists, r.layout, 1,
+                                                     w.bound.length, w.bound.rows.data());
+          ++w.forwarded;
+          continue;
+        }
+#endif
+        if(reconstruct) {
+          RLIFE_FRONTIER_INTERRUPT("before");
+          if(checkpoint_interrupt_requested() && r.pause())
+            return;
+          ++w.rebuilt;
+          const auto begin = Clock::now();
+          const bool live = rebuild(h);
+          w.rebuild_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-begin).count();
+          RLIFE_FRONTIER_INTERRUPT("after");
+          if(checkpoint_interrupt_requested() && r.pause())
+            return;
+          if(!live) {
+            ++w.refuted;
+            continue;
+          }
+        }
+      }
       cycle.load(state, w.data);
       if constexpr(Words > 512) {
         if(h == static_cast<unsigned>(2*p)) {
@@ -725,16 +1008,38 @@ private:
       }
       r.note(w, h);
       split_at = ~Word{0};
+      release_ranges = false;
+      if constexpr(Words <= 512) {
+        if(prioritize(state)) {
+          pass.selecting = true;
+          ++w.priority.jobs;
+          const auto first = w.stats.choices, probes = w.probes, trials = w.generated;
+          const auto begin = Clock::now();
+          const bool stop = walk<false>(h, zeros, w.bound.length != 0);
+          w.priority.elapsed_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-begin).count();
+          w.priority.choices += w.stats.choices-first;
+          w.priority.probes += w.probes-probes;
+          w.priority.trials += w.generated-trials;
+          if(stop)
+            return;
+          pass.selecting = false;
+          state.reset();
+        }
+      }
       if(r.options.frontier.can_share()) {
         if constexpr(Words > 512) {
           // Reuse the parent's image for cheap sibling trials.
           split_at = w.stats.choices + (unprobed_cut(h) && links.empty() ? 4096 : wide_trials<Words>);
         } else if(r.cut-h >= 8 && r.options.worker_count > 1) {
-          split_at = w.stats.choices + 65536;
+          split_at = w.stats.choices + handoff_interval;
         }
       }
       if(walk<false>(h, zeros, w.bound.length != 0))
         return;
+      if(pass.consumed != pass.handled.size())
+        throw std::logic_error("priority endpoint missing from chronological remainder");
+      pass.handled.clear();
+      pass.consumed = 0;
     }
     Input::check(in.pos == block.size());
   }
@@ -746,15 +1051,16 @@ private:
 // The only shared mutable state here is the work list and its counters.
 // No queue lock is held while extending paths or reporting progress.
 struct BlockPool {
-  Queue pending;
+  std::deque<Block> pending;
   std::mutex lock;
   std::condition_variable ready;
-  std::size_t next = 0, busy = 0, waiting = 0;
+  std::size_t next = 0, busy = 0, waiting = 0, peak = 0;
   bool closing = false;
+  bool prefer_input = true;
   std::atomic<Word> donated = 0;
 
   template <class Row, class Execute>
-  void worker(std::size_t tid, Queue& input, std::size_t blocks, Worker<Row>& w, const Round<Row>& round,
+  void worker(std::size_t tid, Queue& input, std::size_t blocks, Worker<Row>& w, Round<Row>& round,
               Clock::time_point deadline, Execute& execute) {
     std::unique_lock guard(lock);
     try {
@@ -765,18 +1071,32 @@ struct BlockPool {
         if(pending.empty() && next == blocks) {
           if(!busy)
             break;
-          ++waiting;
+          if(++waiting == 1)
+            round.idle.store(true, std::memory_order_relaxed);
           ready.wait(guard);
-          --waiting;
+          if(--waiting == 0)
+            round.idle.store(false, std::memory_order_relaxed);
           continue;
         }
-        // Complete donated branches promptly to bound the space they
-        // take. Original inputs retain their storage until committed.
+        // Priority passes alternate old input and donated work in age
+        // order, favoring the latter while there is a large backlog.
+        // The ordinary schedule retains its depth-first handoff.
         Block item;
-        const bool borrowed = !pending.empty();
+        const bool fair = round.options.frontier.pass != FrontierPass::Off;
+        const auto high = handoff_backlog*round.options.worker_count;
+        const bool borrowed = !pending.empty() &&
+            (!fair || next == blocks || !prefer_input || pending.size() >= high);
+        prefer_input = borrowed;
         if(borrowed) {
-          item = std::move(pending.back());
-          pending.pop_back();
+          if(fair) {
+            item = std::move(pending.front());
+            pending.pop_front();
+            if(pending.size() == high/2)
+              round.crowded.store(false, std::memory_order_relaxed);
+          } else {
+            item = std::move(pending.back());
+            pending.pop_back();
+          }
         }
         auto& block = borrowed ? item : input[next++];
         ++busy;
@@ -790,8 +1110,12 @@ struct BlockPool {
           donated.fetch_add(w.donated.count, std::memory_order_relaxed);
           for(auto& b : w.donated.blocks)
             pending.push_back(std::move(b));
+          peak = std::max(peak, pending.size());
+          if(fair && pending.size() >= high)
+            round.crowded.store(true, std::memory_order_relaxed);
           w.donated.blocks.clear();
           w.donated.count = 0;
+          RLIFE_FRONTIER_INTERRUPT("donation");
           if(waiting)
             ready.notify_all();
         }
@@ -814,7 +1138,9 @@ struct BlockPool {
 std::size_t population(const Queue& queue, std::size_t height, std::size_t end) {
   std::size_t total = 0;
   for(const auto& b : queue) {
-    Input::check(b.size() >= 3 && b[0] >= height && b[0] < end && b[0]-height <= FrontierOptions::max_step && b[1] && b[1] <= b.size()-2 && b[0] <= 8 * (b.size()-2));
+    const auto words = FrontierStorage::words(b);
+    Input::check(words >= 3 && b[0] >= height && b[0] < end && b[0]-height <= FrontierOptions::max_step &&
+                 b[1] && b[1] <= words-2 && b[0] <= 8 * (words-2));
     total += b[1];
   }
   Input::check(std::is_sorted(queue.begin(), queue.end(), [](const Block& a, const Block& b) {
@@ -832,10 +1158,19 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
   const auto& order = round.order;
   const auto start = 2U * order.p;
   const auto workers = options.worker_count;
+#ifdef RLIFE_FRONTIER_TRIALS
+  if(!(queue.empty() && f.until == start) &&
+     (workers != 1 || queue.size() != 1 || queue.front().size() < 3 || queue.front()[0] != 1898 ||
+     queue.front()[1] != 1 || f.until != 1922 || f.step != 24 || f.lookahead != 40 ||
+     f.order != FrontierOrder::Chronological || progress.goal))
+    throw std::runtime_error("trial log requires a single 1898..1922+40 job");
+#endif
   const auto began = Clock::now();
   auto saved = began;
   auto join = LowerJoin::Standard;
-  if(f.pairs == FrontierOptions::delayed_pairs)
+  if(f.pairs == FrontierOptions::selective_pairs)
+    join = LowerJoin::Selective;
+  else if(f.pairs == FrontierOptions::delayed_pairs)
     join = LowerJoin::Delayed;
   else if(f.pairs == FrontierOptions::scaled_pairs ||
           (f.pairs == FrontierOptions::automatic && order.p == 8 && order.k == 3 && bits >= 9 && bits <= 10))
@@ -848,6 +1183,8 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
   // A loaded checkpoint can include the output of the current round.
   // Validate that part on its first use as well.
   const auto validate_until = queue.empty() || queue.back().empty() ? 0 : queue.back()[0];
+  if(f.rebuild)
+    round.rebuild_through = validate_until;
   if(queue.empty() || (Words > 512 && !queue.front().empty() && queue.front()[0] == start)) {
     std::vector<Row> path(start);
     if(!cycle.begin(path.data()+start, round.blank, round.end-start))
@@ -871,6 +1208,11 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
         seed.template append<row_bits<Words>>(path.data(), start, root.lists, round.layout, 1);
       }
       queue.swap(seed.blocks);
+      if(f.compressed) {
+        FrontierStorage codec;
+        for(auto& b : queue)
+          codec.pack(b);
+      }
     }
   }
   Input::check(!queue.front().empty());
@@ -886,7 +1228,11 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
     Lists<Row> lists;
     Bound<Row> bound;
     std::vector<Row> path;
-    for(const auto& block : queue) {
+    Block restored;
+    for(const auto& stored : queue) {
+      if(FrontierStorage::packed(stored))
+        FrontierStorage::unpack(stored, restored);
+      const auto& block = FrontierStorage::packed(stored) ? restored : stored;
       Input in{block};
       path.resize(block[0]);
       for(Word i = 0; i < block[1]; ++i) {
@@ -920,6 +1266,7 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
                  progress.goal - round.height <= FrontierOptions::max_step && progress.goal >= queue.back()[0]);
   const auto base = total.choices;
   Word donations = 0;
+  std::size_t pending_peak = 0;
   while(size && (!f.until || round.height < f.until) && !round.pause()) {
     const auto before = Clock::now();
     const auto h = round.height;
@@ -964,8 +1311,8 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
     // block size for deep rounds with work sharing, where a costly
     // branch can be redistributed before the next round.
     const bool can_share = (Words > 512 || workers > 1) && f.can_share();
-    const auto group_limit = step >= 8 && can_share && h >= 512 ? (h >= 1024 ? 256U : 128U) :
-                             step >= 8 || extra >= 12 ? 64U : 256U;
+    const auto group_limit = step >= 8 && can_share && h >= 512 ? (h >= 1024 ? block_limit : 128U) :
+                             step >= 8 || extra >= 12 ? 64U : block_limit;
     if constexpr(Words > 512)
       round.group = h == start ? 1 : 8;
     else
@@ -984,6 +1331,7 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
       const auto deadline = options.checkpoint_seconds ? saved + std::chrono::seconds(options.checkpoint_seconds)
                                                        : Clock::time_point::max();
       BlockPool pool;
+      round.crowded.store(false, std::memory_order_relaxed);
       auto execute = [&](Block& block, std::size_t tid) {
         tasks[tid].run(block);
         if(options.phase_progress && block.empty()) {
@@ -1017,8 +1365,10 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
       const auto retired = std::erase_if(queue, [](const Block& b) { return b.empty(); });
       blocks -= retired;
       auto& pending = pool.pending;
+      pending_peak = std::max(pending_peak, pool.peak);
       donations += pool.donated.load();
       initial_blocks += pool.donated.load();
+      FrontierStorage codec;
       for(auto& w : work) {
         total.add(w.stats);
         w.stats = {};
@@ -1029,6 +1379,8 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
         rejected += w.rejected;
         capped += w.capped;
         w.generated = w.duplicates = w.probes = w.rejected = w.capped = 0;
+        if(f.compressed && !w.out.blocks.empty() && w.out.blocks.back()[1] < round.group)
+          codec.pack(w.out.blocks.back());
         for(auto& b : w.out.blocks) {
           bytes += b.size() * sizeof(Word);
           queue.push_back(std::move(b));
@@ -1080,7 +1432,21 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
     total.stopped_rss = getMaxRSS();
   if(options.phase_timings) {
     Word reused = 0, skipped = 0, bands = 0, overflows = 0, empty = 0, paths = 0;
+    Word rebuilt = 0, refuted = 0, removed = 0, rebuild_ns = 0, postponed = 0, ranges = 0, forwarded = 0;
+    PassCounts priority;
+    JoinCounts decisions;
     for(const auto& w : work) {
+      decisions.immediate += w.decisions.immediate;
+      decisions.delayed += w.decisions.delayed;
+      decisions.skipped += w.decisions.skipped;
+      priority.add(w.priority);
+      postponed += w.postponed;
+      ranges += w.ranges;
+      forwarded += w.forwarded;
+      rebuilt += w.rebuilt;
+      refuted += w.refuted;
+      removed += w.removed;
+      rebuild_ns += w.rebuild_ns;
       reused += w.reused;
       skipped += w.skipped;
       bands += w.bands;
@@ -1088,13 +1454,28 @@ std::vector<Row> search(Round<Row>& round, const RuleTable& rule, unsigned bits,
       empty += w.empty;
       paths += w.paths;
     }
+    if(f.pairs == FrontierOptions::selective_pairs)
+      std::cout << "frontier selector immediate=" << decisions.immediate << " delayed=" << decisions.delayed
+                << " skipped=" << decisions.skipped << '\n';
+    if(f.rebuild)
+      std::cout << "frontier rebuild jobs=" << rebuilt << " refuted=" << refuted << " removed=" << removed
+                << " rebuild_ns=" << rebuild_ns << '\n';
+    if(f.pass != FrontierPass::Off)
+      std::cout << "frontier priority jobs=" << priority.jobs << " priced=" << priority.priced
+                << " scoring_ns=" << priority.scoring_ns << " elapsed_ns=" << priority.elapsed_ns
+                << " turns=" << priority.turns
+                << " choices=" << priority.choices << " probes=" << priority.probes
+                << " trials=" << priority.trials << " hits=" << priority.hits
+                << " cursors=" << priority.cursors << " retries=" << priority.retries << '\n';
     if(bands)
       std::cout << "frontier bands=" << bands << " overflow=" << overflows << " empty=" << empty
                 << " paths=" << paths << '\n';
     const double seconds = std::chrono::duration<double>(Clock::now()-began).count();
     std::cout << "frontier rounds=" << rounds << " peak=" << max_size << " peak_bytes=" << max_bytes
               << " probes=" << probes << " rejected=" << rejected << " capped=" << capped
-              << " duplicates=" << duplicates << " donated=" << donations << " reused=" << reused << " proved=" << skipped << " seconds=" << seconds
+              << " duplicates=" << duplicates << " donated=" << donations << " pending_peak=" << pending_peak
+              << " postponed=" << postponed << " ranges=" << ranges << " forwarded=" << forwarded << " reused=" << reused
+              << " proved=" << skipped << " seconds=" << seconds
               << " Mchoices/s=" << (total.choices-base)*1e-6 / std::max(1e-9, seconds) << '\n';
   }
   return std::move(round.solution);

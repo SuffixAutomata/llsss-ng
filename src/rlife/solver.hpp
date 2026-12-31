@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cache_aligned_allocator.hpp"
+#include "frontier_storage.hpp"
 #include "geometry_acceptance.hpp"
 #include "geometry_render.hpp"
 #include "indexed_executor.hpp"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -86,6 +88,7 @@ enum class PartialMode { None, Final, Every, Record };
 enum class SaveMode { None, Final, Every, Pause };
 enum class ReturnPlan { Fixed, Adaptive, Rows, Slices, Frontier };
 enum class FrontierOrder { Chronological, Projected, Irregular, Cycle };
+enum class FrontierPass { Off, Control, Cutoff, Grid };
 
 struct FrontierProgress {
   unsigned probe = 0;
@@ -96,18 +99,30 @@ struct FrontierOptions {
   static constexpr unsigned automatic = ~0U;
   static constexpr unsigned scaled_pairs = ~1U;
   static constexpr unsigned delayed_pairs = ~2U;
+  static constexpr unsigned selective_pairs = ~3U;
   static constexpr unsigned max_step = 32, max_probe = 64;
   unsigned step = 12, lookahead = automatic, target = 262144, cache = 65536;
   unsigned until = 0; // Invocation only. A saved frontier can advance on resume.
   unsigned pairs = automatic;
   FrontierOrder order = FrontierOrder::Projected;
+  bool compressed = false;
+  // Invocation-only. No temporary scheduling cursor crosses a block commit.
+  FrontierPass pass = FrontierPass::Off;
+  bool rebuild = false;
+  unsigned points = 1024, turn = 8192, min_product = 32768;
   // A nonzero explicit threshold can carry a table across several
   // choices. Keep that chain in one worker until a contiguous cut.
   bool explicit_limit() const { return pairs <= 128; }
   bool can_share() const { return !explicit_limit() || !pairs; }
   void validate() const {
-    if(pairs != automatic && pairs != scaled_pairs && pairs != delayed_pairs && !explicit_limit())
-      throw std::runtime_error("frontier pairs must be auto, scaled, delayed or 0..128");
+    if(compressed)
+      FrontierStorage::require_codec();
+    if(!std::has_single_bit(points) || points > 65536)
+      throw std::runtime_error("--frontier-points needs a power of two from 1 to 65536");
+    if(pass != FrontierPass::Off && order != FrontierOrder::Chronological)
+      throw std::runtime_error("--frontier-pass needs --frontier-order chronological");
+    if(pairs != automatic && pairs != scaled_pairs && pairs != delayed_pairs && pairs != selective_pairs && !explicit_limit())
+      throw std::runtime_error("frontier pairs must be auto, scaled, delayed, selective or 0..128");
     if(!step || step > max_step || (lookahead != automatic && lookahead > max_probe) || !target)
       throw std::runtime_error("frontier requires step 1..32, lookahead 0..64 and positive target");
   }
@@ -443,7 +458,17 @@ Alternatively supply <geometry> <start> with a padded logical width.
   --frontier-cache N         recent rolling windows to remember (default: 65536, 0 off)
   --frontier-order MODE      chronological, projected (default), irregular or cycle
                              irregular and cycle require coprime speed
-  --frontier-pairs MODE      shared lower rows for 2k < p < 3k (auto, scaled, delayed or 0..128)
+  --frontier-pairs MODE      shared lower rows for 2k < p < 3k (auto, scaled, delayed,
+                             selective or 0..128)
+  --frontier-pass MODE       off (default), control (batched FIFO only), cutoff or grid
+                             Prioritize eight rows for chronological 2k < p < 3k
+                             with up to 15 free bits
+  --frontier-points Q        power of two, 1..65536, for either priority pass (1024)
+  --frontier-turn N          generation and probe choices per selected prefix (8192)
+  --frontier-min-product N   minimum product of saved list sizes for a pass (32768)
+  --frontier-storage MODE    plain (default) or zstd (requires an RLIFE_ZSTD build)
+  --frontier-rebuild MODE    off (default) or intersect loaded lists with a chronological
+                             reconstruction (coprime 2k < p < 3k, up to 15 free bits)
   --checkpoint-seconds N     refresh an adaptive checkpoint every N seconds
   --terminal-rows N          cap free rows in the final join (0..3p, adaptive slices up to 4p)
   -h, --help                 show this help
@@ -696,17 +721,52 @@ inline Options parse_cli(int argc, char** argv) {
       options.return_plan = ReturnPlan::Slices;
     } else if(current == "--adaptive-returns=frontier") {
       options.return_plan = ReturnPlan::Frontier;
+    } else if(current == "--frontier-rebuild") {
+      options.explicitly_set.insert(current);
+      const auto value = argument(current);
+      if(value != "off" && value != "intersect")
+        throw std::runtime_error("--frontier-rebuild needs off or intersect");
+      options.frontier.rebuild = value == "intersect";
+    } else if(current == "--frontier-storage") {
+      options.explicitly_set.insert(current);
+      const auto value = argument(current);
+      if(value != "plain" && value != "zstd")
+        throw std::runtime_error("--frontier-storage needs plain or zstd");
+      options.frontier.compressed = value == "zstd";
+    } else if(current == "--frontier-pass") {
+      options.explicitly_set.insert(current);
+      const auto value = argument(current);
+      if(value == "off")
+        options.frontier.pass = FrontierPass::Off;
+      else if(value == "control")
+        options.frontier.pass = FrontierPass::Control;
+      else if(value == "cutoff")
+        options.frontier.pass = FrontierPass::Cutoff;
+      else if(value == "grid")
+        options.frontier.pass = FrontierPass::Grid;
+      else
+        throw std::runtime_error("--frontier-pass needs off, control, cutoff or grid");
+    } else if(current == "--frontier-points" || current == "--frontier-turn" || current == "--frontier-min-product") {
+      options.explicitly_set.insert(current);
+      auto& f = options.frontier;
+      if(current == "--frontier-points")
+        f.points = unsigned_integer(current);
+      else if(current == "--frontier-turn")
+        f.turn = unsigned_integer(current);
+      else
+        f.min_product = unsigned_integer(current);
     } else if(current == "--frontier-pairs") {
       options.explicitly_set.insert(current);
       const std::string_view mode = index < argc ? argv[index] : "";
-      if(mode == "auto" || mode == "scaled" || mode == "delayed") {
+      if(mode == "auto" || mode == "scaled" || mode == "delayed" || mode == "selective") {
         ++index;
         options.frontier.pairs = mode == "auto" ? FrontierOptions::automatic :
-                                 mode == "scaled" ? FrontierOptions::scaled_pairs : FrontierOptions::delayed_pairs;
+                                 mode == "scaled" ? FrontierOptions::scaled_pairs :
+                                 mode == "delayed" ? FrontierOptions::delayed_pairs : FrontierOptions::selective_pairs;
       } else {
         options.frontier.pairs = unsigned_integer(current, true);
         if(!options.frontier.explicit_limit())
-          throw std::runtime_error("--frontier-pairs must be auto, scaled, delayed or 0..128");
+          throw std::runtime_error("--frontier-pairs must be auto, scaled, delayed, selective or 0..128");
       }
     } else if(current == "--frontier-order") {
       options.explicitly_set.insert(current);
@@ -809,10 +869,19 @@ struct StartGrid {
   [[nodiscard]] std::int8_t at(std::size_t x, std::size_t y) const { return cells[y * width + x]; }
 };
 
+// Private to one partition command. The inspector captures the original
+// frontier metadata and verifies the entire checkpoint. Each materialized
+// child receives just its disjoint batch of already validated bytes.
+struct FrontierImage {
+  std::string metadata;
+  CheckpointFingerprint source;
+  std::vector<std::vector<std::uint64_t>> blocks;
+};
+
 class Solver {
 public:
-  explicit Solver(Options options) : options_(std::move(options)) {
-    if(!options_.loadfile.empty() && !options_.partition_constraint.has_value()) {
+  explicit Solver(Options options, FrontierImage* image = nullptr) : options_(std::move(options)) {
+    if(!options_.loadfile.empty() && !options_.partition_constraint.has_value() && (!image || image->metadata.empty())) {
       const auto requested = std::filesystem::path(options_.loadfile);
       if(auto spec = try_read_partition_spec(requested)) {
         partition_specfile_ = requested;
@@ -838,7 +907,7 @@ public:
     const bool loading = !options_.loadfile.empty();
     loaded_from_checkpoint_ = loading;
     if(loading) {
-      load_checkpoint(options_.loadfile);
+      load_checkpoint(options_.loadfile, image);
     }
     if(!options_.inspection_only && (options_.save_mode != SaveMode::None || options_.explicitly_set.contains("savedir"))) {
       const std::filesystem::path directory(options_.savedir);
@@ -1305,7 +1374,7 @@ private:
   template <class T> void merge_mutable(const Options& command_line, const Options& saved, std::string_view name, T Options::* member);
   void merge_checkpoint_config(const Options& saved);
   static std::size_t checkpoint_size(std::uint64_t value, std::string_view field);
-  void load_checkpoint(const std::string& path);
+  void load_checkpoint(const std::string& path, FrontierImage* image);
   void validate_loaded_state() const;
   void validate_partition_constraint() const;
   template <class Tags> void apply_partition_restriction(std::size_t position, Tags& tags) const;

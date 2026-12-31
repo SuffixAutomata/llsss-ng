@@ -122,7 +122,10 @@ readable for ordinary searches.
   splits whole blocks on a memory stop. A loaded mixed queue finishes
   every block short of the saved goal before the next round. Lookup
   tables, local joins and the window cache are rebuilt.
-  All `--frontier-*` settings can be changed on resume.
+  All `--frontier-*` settings can be changed on resume. Storage and
+  pair policy persist. The observation depth, priority pass, its
+  parameters and the rebuild request apply to one invocation. The
+  manager repeats the scheduling and rebuild options on resume.
 * **Slices.** A checkpoint stores the last committed trees and gates, the
   next cuts and the last proven bound. An interrupted sweep or ending join
   leaves the previous frontier available. Only a completed negative join
@@ -704,7 +707,20 @@ omit it to run until success, exhaustion or an external stop.
 | `--frontier-target N` | Soft count of queued prefixes for automatic probing, default 262,144. Omit the fixed lookahead to use it. |
 | `--frontier-cache N` | Direct-mapped table of recent windows, default 65,536 slots. Zero disables it. Rounded down to a power of two and reduced for small memory caps. |
 | `--frontier-order MODE` | `chronological` takes the earliest row, `projected` (default) permits adjacent swaps with isolated wraps, `irregular` also permits two consecutive wraps. `cycle` can choose a whole period together. The last two modes require coprime speed. |
-| `--frontier-pairs MODE` | For `2k < p < 3k` require common lower rows on small domains. `scaled` skips expensive products. `delayed` waits until the shared row is assigned. Zero runs the full test alone. Values 1–128 allow a temporary table for products up to N. At `auto` (default) only 3c/8 uses the test, without carrying a table. |
+| `--frontier-pairs MODE` | For `2k < p < 3k` require common lower rows on small domains. `scaled` skips expensive products. `delayed` waits until the shared row is assigned. `selective` chooses between these tests using current list sizes. Zero runs the full test alone. Values 1–128 allow a temporary table for products up to N. At `auto` (default) only 3c/8 uses the test, without carrying a table. |
+| `--frontier-storage MODE` | `plain` (default) or `zstd` for independent blocks. Reading or writing compressed queues requires a build with Zstandard support. |
+| `--frontier-rebuild MODE` | `off` (default) or `intersect` to replay necessary tests on activation and intersect the results with the owned lists. |
+| `--frontier-pass MODE` | `off` (default), `control` for batched FIFO sharing alone, or `cutoff` and `grid` to also try selected eight-row prefixes first. Requires chronological order. |
+| `--frontier-points Q` | Power of two from 1 through 65,536. Default 1,024 for both passes. |
+| `--frontier-turn C` | Maximum generation and probe choices after reaching a selected eight-row prefix. Default 8,192. |
+| `--frontier-min-product N` | Try a pass when the product of explicit list sizes is at least N. Default 32,768. |
+
+The checkpoint remembers the storage format, order and pair policy.
+Override them on load to change them. The priority pass, its three
+numeric settings and the replay request apply to one invocation.
+Repeat those flags with `--load` to retain the same scheduling and
+reactivation choices. The manager carries them across its own restarts.
+Turning off priority on resume preserves the complete remainder.
 
 Automatic lookahead starts at zero. At a completed cut, increase it by
 four rows if the queue exceeds the target, or by eight if it exceeds
@@ -763,7 +779,7 @@ lists in offset order and can rederive their positions from h alone.
 This keeps all phases of the requested period, even if they differ
 inside a tile.
 
-At 1–15 free bits, with pair policy `auto`, `scaled`, `delayed` or `0`,
+At 1–15 free bits, with pair policy `auto`, `scaled`, `delayed`, `selective` or `0`,
 at least two workers and at least eight rows to advance, a worker can
 pass remaining branches of an expensive prefix to other workers after
 65,536 choices. Each transfer
@@ -771,6 +787,90 @@ contains a contiguous prefix and any unconsumed proof. Every recipient
 works toward the same round goal. This can increase the number of blocks
 in a progress report. These transfers are internal to the round and do
 not create disk partitions.
+
+### Optional storage and reactivation
+
+With `--frontier-storage zstd`, the worker seals a completed block
+after committing its input. It leaves the depth and count visible
+and codes the remaining words as one independent Zstandard frame
+at level 1. Small blocks, blocks over 64 MiB and blocks with no net
+saving stay literal. A worker uses one restoration buffer. The
+checkpoint checksum covers the stored bytes. A little-endian build
+with the codec can convert back to plain on load, even with
+`--frontier-until 1` to suppress search. Plain files retain the
+existing format. When moving a plain checkpoint with the new
+`selective` pair policy to an older binary, override it with
+`--frontier-pairs auto`. Compressed files have a different queue
+encoding so older readers reject them. The partitioner can move intact
+blocks directly from a single checked snapshot of a frontier file.
+When the solver stops at the frontier memory limit, it writes the
+checkpoint with two 64 KiB buffers in place of the usual two 8 MiB
+buffers. The limit is still soft. Work between polls and the cost of
+preserving a resumable queue can take peak RSS above it.
+
+For 2c/5, 3c/7, 3c/8 and 4c/9 with at most 15 free bits, use
+`--frontier-rebuild intersect` to reconstruct restrictions on
+activation. At a cut h at least 3p, start p−k rows earlier with
+singleton lists for the rows already chosen. Replay those choices
+using ordinary necessary conditions, then intersect each result
+with its saved list. This applies through the maximum incoming
+depth, including work split inside a mixed round. A fresh search
+has no incoming depth. A full ship supplies a witness to every
+replayed equation, even past its end in the blank background.
+See the [argument and limitations](experiments/frontier/representation/REBUILD.md).
+Short partials may disappear. The saved path, untried ranges,
+inclusive bound, finite ending and round goal still govern the job.
+
+### Optional eight-row priority pass
+
+Use the same four speeds and width range as reconstruction and set
+`--frontier-order chronological`. The pass only opens jobs at the
+round's starting depth h with h ≥ 3p and at least eight rows to the
+cut. For a split it prices every remaining candidate, using the
+[local count W](experiments/frontier/representation/WEIGHTS.md).
+The root has 2⁴⁴ integer units. A child gets the floor of its
+proportional share in lexical order. The cutoff selects intervals
+of length at least 2⁴⁴/Q. The grid selects intervals containing a
+point congruent to `0x9e3779b97f4` modulo 2⁴⁴/Q. These choices
+can defer work. They cannot refute a row.
+
+The first eight levels cost at most 8Q choices per admitted job,
+plus scoring. Each reached prefix has a separate turn of at most C
+choices, ending on its first confirmed probe or when its suffix is
+exhausted. A turn interrupted within a probe gives the entire trial
+back to the ordinary traversal. The ordinary 8,192-choice probe cap
+still queues an unresolved trial. Ordered receipts record finished
+prefixes and inclusive sibling cursors. The chronological walk skips
+the finished parts and consumes those cursors without a second scoring
+pass. A temporary cursor stays local until consumed. Interruption
+rolls back the entire in-flight block, including receipts, outputs
+and donations. Only a complete solution can end the search early.
+
+With sharing enabled, `control`, `cutoff` and `grid` alternate old
+input with FIFO donations and drain donations first during a large
+backlog. At 128 queued transfers per worker the pool asks workers to
+keep their branches locally until it falls to 64 per worker. Normally
+each batch of 32 transfers requires another 65,536 local choices, and
+each input block may hold at most 32 times the current output group
+size in private subtree transfers.
+
+When another worker is waiting, an expensive record can hand off the
+entire untried suffix of a row list at once. The recipient owns only
+those first-row values. The sender keeps any pending receipt and
+temporary cursor local. This path permits eight times the usual
+private limit while closing a record. Once a batch is ready, a
+worker can also forward the remaining unopened records in its block
+individually (up to 256). Each receives the original path, lists and
+bound. It remains eligible for its first priority pass. A block
+with a single record cannot forward itself. The pool publishes all
+transfers only when the input block commits. All owners reach the
+same round goal. The [live comparison](experiments/frontier/live/README.md)
+separates early probe hits from complete answers and charges the
+chronological remainder. `--phase-timings` reports pricing, retries,
+turns, cursors and confirmed probes. `ranges` counts suffix handoffs
+and `forwarded` counts unopened records. Both are included in
+`donated`. The nanosecond counters sum worker intervals and can
+exceed elapsed time.
 
 ### Wide rows
 
@@ -957,6 +1057,14 @@ rows. Use a step and probe at least p to exercise this option in both.
    support calculation is unchanged. Every complete continuation gives
    a witness at every tested link. The transfer forgets the pairs after
    reducing the two lists, so no additional checkpoint state is needed.
+
+   With `--frontier-pairs selective`, attempt the scaled immediate
+   check when its cap and ratio tests pass. Otherwise try the delayed
+   check on the earlier relation if it meets the limits above. If
+   neither is eligible, keep the ordinary supports. The decision only
+   reads sizes already available after forward propagation.
+   `--phase-timings` counts all three outcomes.
+
 4. A probe searches for one continuation to the requested horizon.
    Failure of every branch eliminates the prefix. A witness keeps the
    entire prefix alive. A budget of 8,192 choices bounds each probe.

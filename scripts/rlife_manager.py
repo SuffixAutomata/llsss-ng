@@ -784,10 +784,11 @@ class Manager:
             command.extend(config["solver_args"])
         else:
             command.extend(["--load", branch["checkpoint"]])
-            # Not stored in checkpoints. A resumed solver only replaces
-            # the file with a deeper prefix.
+            # Carry invocation-only settings across managed restarts.
+            # The depth record is only replaced by a deeper prefix.
             for flag, value in zip(config["solver_args"], config["solver_args"][1:]):
-                if flag in ("--deepest-output", "--deepest-every"):
+                if flag in ("--deepest-output", "--deepest-every", "--frontier-pass", "--frontier-points",
+                            "--frontier-turn", "--frontier-min-product", "--frontier-rebuild"):
                     command.extend([flag, value])
             if config.get("frontier_until"):
                 command.extend(["--frontier-until", config["frontier_until"]])

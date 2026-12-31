@@ -1,5 +1,10 @@
 # What should a spaceship search remember?
 
+**Implementation follow-up.** The [live experiments](live/README.md)
+run the [roadmap](#what-i-would-build-and-what-would-change-my-mind)
+on real jobs and complete searches. [Compare the measurements](live/results/explorer.html)
+locally. The survey below describes the earlier offline evidence.
+
 **Keep a breadth-first queue of exact jobs. Reconstruct more of each
 job when it becomes active. Inside a job, choose a representation for
 the next calculation, and discard it when that calculation ends.**
@@ -390,6 +395,19 @@ paid eventually in an exhaustive negative run unless a different
 proof intervenes. [Scheduling and interruption bounds](representation/TRIAGE.md)
 
 ## What I would build and what would change my mind
+
+The [live follow-up](live/README.md) implements these four steps.
+It reports [time, CPU and peak resident memory](live/results/costs.md)
+through a common cut and through complete answers. On 4c/9 odd-23
+through W = 120, selective joins and compressed blocks together
+reduced elapsed time from 486 to 355 seconds and peak RSS from 332
+to 209 MB. The join policy took longer on the adjacent 2c/5 odd-19
+positive and bounded negative. The shifted grid broadened early
+coverage but reached the known ship later. Its route was the
+7,100th confirmation in its eight-row family. The [independent
+extension checks](live/EXTENSIONS.md) show why histories surviving
+the probe can still be dead ends.
+These results support leaving the new policies opt-in.
 
 I would keep the existing [breadth-first controller](../../ADAPTIVE_SEARCH.md#breadth-first-frontier).
 Use one chronological publication depth for each round. A worker

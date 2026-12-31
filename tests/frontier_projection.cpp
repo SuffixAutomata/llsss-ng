@@ -3,6 +3,7 @@
 // in the reference computation.
 #include "rlife/frontier_order.hpp"
 #include "rlife/frontier_band.hpp"
+#include "rlife/frontier_pass.hpp"
 
 #include <iostream>
 #include <random>
@@ -32,6 +33,68 @@ WideRow scalar(const RuleTable& rule, EdgeMode edge, int bits, WideRow a, WideRo
   return result;
 }
 
+// Give the hidden inputs all 16^3 assignments. Each triple determines
+// its intermediate values and the requested x without any inversions.
+void weights(const Order& order, const RuleTable& rule, EdgeMode edge) {
+  const int p = order.p, k = order.k, d = p-k, j = p-2*k;
+  Projection<1> table(rule, edge, 4);
+  std::mt19937 rng(p);
+  PriorityPass pass;
+  std::vector<Word> scores;
+  for(int trial = 0; trial < 40; ++trial) {
+    const int root = trial%p;
+    Row past[18];
+    Row* t = past+2*p;
+    std::generate(past, t, [&] { return rng()%16; });
+    std::vector<Row> before, after, xs;
+    for(Row x = 0; x < 16; ++x) {
+      xs.push_back(x);
+      if(rng()%3) before.push_back(x);
+      if(rng()%3) after.push_back(x);
+    }
+    std::array<const std::vector<Row>*, Order::max_period> lists{};
+    lists[root] = &xs;
+    lists[(root+j)%p] = &before;
+    lists[(root+k)%p] = &after;
+    const auto pos = rng()%16;
+    if(!pass.weights(table, t, p, k, root, lists, pos, scores, [] { return false; }))
+      throw std::logic_error("unexpected pause while pricing rows");
+    std::vector<Word> expected(16-pos);
+    for(Row a = 0; a < 16; ++a) {
+      const auto z = scalar(rule, edge, 4, t[d+j-2*p], t[d+j-p], a);
+      if(!std::binary_search(before.begin(), before.end(), z))
+        continue;
+      for(Row b = 0; b < 16; ++b) {
+        const auto m = scalar(rule, edge, 4, t[-2*k], z, b);
+        if(m >= 16)
+          continue;
+        const auto x = scalar(rule, edge, 4, t[d-2*p], t[d-p], m);
+        if(x < pos || x >= 16)
+          continue;
+        for(Row u = 0; u < 16; ++u) {
+          const auto y = scalar(rule, edge, 4, t[-p], x, u);
+          expected[x-pos] += std::binary_search(after.begin(), after.end(), y);
+        }
+      }
+    }
+    if(scores != expected)
+      throw std::logic_error("priority mass differs from direct hidden inputs");
+  }
+  const Word n = PriorityPass::unit;
+  if(PriorityPass::portion(n, 2*n-1, 2*n) != n-1)
+    throw std::logic_error("priority quotient overflow");
+  for(Word i = 0; i < 256; ++i) {
+    const Word step = n/16;
+    PriorityPass::Interval interval{rng()*1024ULL, rng()*512ULL};
+    unsigned points = 0;
+    for(auto r = PriorityPass::shift%step; r < n; r += step)
+      points += r >= interval.lo && r < interval.lo+interval.size;
+    if(interval.selected(step, FrontierPass::Grid) != bool(points) ||
+       (interval.selected(step, FrontierPass::Cutoff) && !points))
+      throw std::logic_error("priority interval disagrees with literal grid");
+  }
+}
+
 template<unsigned Words>
 void check(const RuleTable& rule, EdgeMode edge, unsigned bits, unsigned trials) {
   using Row = ProjectedRow<Words>;
@@ -44,6 +107,12 @@ void check(const RuleTable& rule, EdgeMode edge, unsigned bits, unsigned trials)
   for(unsigned i = 1; i <= trials; ++i) {
     auto row = [&]() -> Row { return rng() % size; };
     const Row a = row(), c = row(), d = row(), e = row(), f = row();
+    if constexpr(Words <= 512) {
+      for(Row target : {row(), table.evolve(a,c,d)}) {
+        if(target != invalid && table.inverse_count(a,c,target) != table.inverse(a,c,target).count())
+          throw std::logic_error("hidden input multiplicity differs from full inverse");
+      }
+    }
     Row bs[] = {row(), row(), row()};
     const std::span<const Row> sources(bs, 1 + rng()%3);
     Row example = invalid, mid_example = invalid;
@@ -519,6 +588,9 @@ int main() {
     bands(order, common, EdgeMode::Odd);
     bands(order, other, EdgeMode::Even);
     if(2*order.k < order.p && order.p < 3*order.k) {
+      weights(order, common, EdgeMode::Odd);
+      weights(order, other, EdgeMode::Even);
+      weights(order, common, EdgeMode::Background);
       delayed_join(order, common, EdgeMode::Odd);
       delayed_join(order, other, EdgeMode::Even);
     }

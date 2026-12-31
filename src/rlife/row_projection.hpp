@@ -452,6 +452,29 @@ public:
     return out;
   }
 
+  // Count directly in the two existing inverse indexes. Each segment
+  // groups inputs by the two overlap bits, with a bit per private
+  // assignment. Across a middle strip, each allowed assignment of its
+  // gap+2 inputs selects exactly one lane on each side.
+  unsigned inverse_count(Row a, Row b, Row z) const requires (Words <= 512) {
+    const auto& left = links_[0].left.reverse[left_key(a,b,z)];
+    const auto& right = links_[0].right.reverse[right_key(a,b,z)];
+    unsigned count = 0;
+    for(unsigned q = 0; q < 4; ++q) {
+      const unsigned n = std::popcount(right[q]);
+      if constexpr(!gap) {
+        count += n * std::popcount(left[q]);
+      } else if(n) {
+        auto bits = middle_.inverse(middle_key(a,b,z), q);
+        for(; bits; bits &= bits-1) {
+          const auto inputs = (q << gap) | std::countr_zero(bits);
+          count += n * std::popcount(left[inputs & 3]);
+        }
+      }
+    }
+    return count;
+  }
+
   // A single exact union of images is cheaper than the Cartesian
   // product of two large domains. At the left edge, only X bits 5
   // and up can affect a later column. The right segment consumes the
@@ -1138,6 +1161,8 @@ template <bool Neon> class Projection<1, Neon> : public Table<1> {
 public:
   static constexpr bool batched = false;
   using Table<1>::Table;
+
+  unsigned inverse_count(Row a, Row b, Row z) const { return inverse(a,b,z).count(); }
 
   template <class Emit>
   void enumerate(Row a, Row b, Row z, Emit emit) const {

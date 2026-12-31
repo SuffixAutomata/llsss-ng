@@ -33,6 +33,9 @@ void Solver::select_return_plan(std::size_t width) {
        !options_.explicitly_set.contains("--frontier-step"))
       options_.frontier.step = geometry_.period;
     options_.frontier.validate();
+    if((options_.frontier.pass != FrontierPass::Off || options_.frontier.rebuild) &&
+       (geometry_.subtile_count != 1 || 3 * geometry_.displacement <= geometry_.period || bits > 15))
+      throw std::runtime_error("--frontier-pass and --frontier-rebuild need coprime 2k < p < 3k and at most 15 free bits");
     if(options_.frontier.pairs != FrontierOptions::automatic && 3 * geometry_.displacement <= geometry_.period)
       throw std::runtime_error("--frontier-pairs needs 2k < p < 3k");
     if(geometry_.subtile_count != 1 && (options_.frontier.order == FrontierOrder::Irregular ||
